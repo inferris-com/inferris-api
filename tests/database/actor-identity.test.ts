@@ -310,6 +310,105 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     expect(await service.getProfile(player.id)).toBeDefined();
   });
 
+  test("identity provisioning preserves explicit defaults and distinguishes activity synchronization", async () => {
+    const id = randomUUID();
+    const mojangId = randomUUID();
+    const input = {
+      id,
+      mojangId,
+      username: "SharedProvision",
+      flags: "8",
+      orbs: "321",
+      chatChannel: "global" as const,
+    };
+    const result = await players.createPlayer(input);
+    expect(result.status).toBe("created");
+    expect(await players.createPlayer({ ...input, username: "IgnoredName" })).toEqual({
+      status: "player_exists",
+    });
+    const before = await players.findPlayerById(id);
+    expect(before?.player).toMatchObject({
+      id,
+      mojang_id: mojangId,
+      username: input.username,
+      flags: "8",
+      orbs: "321",
+      last_server_id: null,
+    });
+    expect(await players.updateProfile(id, { bio: "Preserved" })).toMatchObject({
+      bio: "Preserved",
+    });
+
+    const identity = await players.ensureMinecraftPlayerIdentity({
+      mojangId,
+      username: "Synchronized",
+      serverId,
+    });
+    expect(identity).toEqual({
+      id,
+      mojang_id: mojangId,
+      actor_id: before?.player.actor_id,
+      username: "Synchronized",
+    });
+    const after = await players.findPlayerById(id);
+    expect(after?.player).toMatchObject({ flags: "8", orbs: "321", last_server_id: serverId });
+    expect(after?.player.last_seen_at_ms).not.toBeNull();
+    expect(after?.profile).toMatchObject({ bio: "Preserved" });
+
+    await players.deletePlayer(id);
+    expect(await players.getPlayerIdentityByMojangId(mojangId)).toBeUndefined();
+    await players.createPlayer({ ...input, username: "RestoredShared", flags: "0", orbs: "0" });
+    const restored = await players.findPlayerById(id);
+    expect(restored?.player).toMatchObject({
+      actor_id: identity.actor_id,
+      flags: "8",
+      orbs: "321",
+      last_server_id: serverId,
+      last_seen_at_ms: after?.player.last_seen_at_ms,
+    });
+    expect(restored?.profile).toMatchObject({ bio: "Preserved" });
+  });
+
+  test("active player checks preserve missing and archived outcomes across assignments", async () => {
+    const player = await createPlayer("AssignmentGuard");
+    const rankInput = { assignedByActorId: issuerActorId };
+    expect(await players.listBadgeAssignments(player.id)).toEqual([]);
+    expect(await players.listNicknames(player.id)).toEqual([]);
+    expect(await players.replaceRankAssignment(player.id, "test", "test", rankInput)).toMatchObject(
+      { rank_key: "test" },
+    );
+    expect(await players.deleteRankAssignment(player.id, "test", "test")).toBe(true);
+    expect(await players.deleteRankAssignment(player.id, "test", "test")).toBe(false);
+    expect(await players.createBadgeAssignment(player.id, { badgeId: 1 })).toMatchObject({
+      status: "assigned",
+    });
+    expect(await players.deleteBadgeAssignment(player.id, 1)).toEqual({ status: "deleted" });
+    expect(
+      await players.assignNickname(player.id, { nickname: "GuardAlias", coverRankKey: null }),
+    ).toMatchObject({ status: "assigned" });
+    expect(await players.revokeActiveNickname(player.id, issuerActorId)).toMatchObject({
+      status: "revoked",
+    });
+
+    await players.deletePlayer(player.id);
+    for (const id of [player.id, randomUUID()]) {
+      expect(await players.updatePlayer(id, { username: "GuardBlocked" })).toBeNull();
+      expect(await players.replaceRankAssignment(id, "test", "test", rankInput)).toBeNull();
+      expect(await players.listBadgeAssignments(id)).toBeNull();
+      expect(await players.createBadgeAssignment(id, { badgeId: 1 })).toEqual({
+        status: "player_not_found",
+      });
+      expect(await players.deleteBadgeAssignment(id, 1)).toEqual({ status: "player_not_found" });
+      expect(await players.listNicknames(id)).toBeNull();
+      expect(
+        await players.assignNickname(id, { nickname: "GuardBlocked", coverRankKey: null }),
+      ).toEqual({ status: "player_not_found" });
+      expect(await players.revokeActiveNickname(id, issuerActorId)).toEqual({
+        status: "player_not_found",
+      });
+    }
+  });
+
   test("a different Mojang identity cannot take over a player by presenting its username", async () => {
     const player = await createPlayer("Occupied");
     const countBefore = await db

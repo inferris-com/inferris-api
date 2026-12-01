@@ -1,10 +1,13 @@
-import { type Kysely, sql } from "kysely";
+import { type InsertObject, type Kysely, sql, type Transaction, type UpdateObject } from "kysely";
 
 import type { DB } from "@/db/types.js";
 import type { PlayerFlagDefinition } from "@/module/player/player-flags.js";
 import type {
+  AssignNicknameInput,
   CreatePlayerResult,
+  MinecraftPlayerIdentityInput,
   PlayerDetailsRecord,
+  PlayerIdentityRecord,
   PlayerProfileRow,
   PlayerRepository,
 } from "@/module/player/player.repository.js";
@@ -23,6 +26,44 @@ import { isPgErrorCode, PgErrorCode } from "@/shared/db/pg-error.utils.js";
 export class PlayerPgRepository implements PlayerRepository {
   constructor(private readonly db: Kysely<DB>) {}
 
+  // Player identity
+  async ensureMinecraftPlayerIdentity(
+    input: MinecraftPlayerIdentityInput,
+  ): Promise<PlayerIdentityRecord> {
+    return this.db.transaction().execute(async (trx) => {
+      const existing = await trx
+        .selectFrom("players")
+        .select(["id", "mojang_id", "actor_id", "username"])
+        .where("mojang_id", "=", input.mojangId)
+        .forUpdate()
+        .executeTakeFirst();
+
+      if (existing) {
+        await this.updateExistingPlayerIdentity(trx, existing.id, input.username, {
+          last_seen_at_ms: sql`get_unix_ms ()`,
+          last_server_id: input.serverId,
+        });
+        return { ...existing, username: input.username };
+      }
+
+      return this.createPlayerWithActorAndProfile(trx, input, {
+        flags: "0",
+        last_seen_at_ms: sql`get_unix_ms ()`,
+        last_server_id: input.serverId,
+      });
+    });
+  }
+
+  async getPlayerIdentityByMojangId(mojangId: string) {
+    return this.db
+      .selectFrom("players")
+      .select(["id", "mojang_id", "actor_id", "username"])
+      .where("mojang_id", "=", mojangId)
+      .where("deleted_at_ms", "is", null)
+      .executeTakeFirst();
+  }
+
+  // Player management
   async listPlayers({ limit, offset, username }: ListPlayersQuery) {
     return this.db
       .selectFrom("players")
@@ -81,53 +122,8 @@ export class PlayerPgRepository implements PlayerRepository {
       .execute();
   }
 
-  async listFlagDefinitions(includeInactive: boolean): Promise<PlayerFlagDefinition[]> {
-    return this.db
-      .selectFrom("player_flag_definitions")
-      .selectAll()
-      .$if(!includeInactive, (qb) => qb.where("is_active", "=", true))
-      .orderBy("bit_position", "asc")
-      .execute();
-  }
-
   async findPlayerById(id: string): Promise<PlayerDetailsRecord | null> {
     return this.loadPlayerDetails(this.db, id);
-  }
-
-  async findProfileByPlayerId(id: string): Promise<PlayerProfileRow | null> {
-    return await this.db.transaction().execute(async (trx) => {
-      const profile = await trx
-        .selectFrom("player_profiles")
-        .selectAll()
-        .where("player_id", "=", id)
-        .executeTakeFirst();
-
-      if (!profile) return null;
-
-      return profile;
-    });
-  }
-
-  async listBadgeAssignments(playerId: string) {
-    return this.db.transaction().execute(async (trx) => {
-      const playerExists = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", playerId)
-        .where("deleted_at_ms", "is", null)
-        .executeTakeFirst();
-
-      if (!playerExists) {
-        return null;
-      }
-
-      return await trx
-        .selectFrom("player_badges")
-        .selectAll()
-        .where("player_id", "=", playerId)
-        .orderBy("badge_id", "asc")
-        .execute();
-    });
   }
 
   async createPlayer(input: CreatePlayerBody): Promise<CreatePlayerResult> {
@@ -147,119 +143,24 @@ export class PlayerPgRepository implements PlayerRepository {
       if (existing) {
         // Restoring an archive preserves its IDs and gameplay state. Supplied creation
         // defaults must not reset balances, flags, or channel preferences.
-        await trx
-          .updateTable("players")
-          .set({ username: input.username, deleted_at_ms: null, deleted_reason: null })
-          .where("id", "=", existing.id)
-          .executeTakeFirstOrThrow();
-        await trx
-          .insertInto("player_profiles")
-          .values({ player_id: existing.id })
-          .onConflict((oc) => oc.column("player_id").doNothing())
-          .execute();
+        await this.updateExistingPlayerIdentity(trx, existing.id, input.username);
         return { status: "created", player: await this.loadPlayerDetailsOrThrow(trx, existing.id) };
       }
 
-      const actor = await trx
-        .insertInto("actors")
-        .values({ name: input.username, type: "user" })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      const player = await trx
-        .insertInto("players")
-        .values({
-          ...(input.id ? { id: input.id } : {}),
-          mojang_id: input.mojangId,
-          actor_id: actor.id,
-          username: input.username,
-          flags: input.flags,
-          ...(input.orbs !== undefined ? { orbs: input.orbs } : {}),
-          active_channel_key: input.chatChannel,
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await trx.insertInto("player_profiles").values({ player_id: player.id }).execute();
+      const player = await this.createPlayerWithActorAndProfile(trx, input, {
+        ...(input.id ? { id: input.id } : {}),
+        flags: input.flags,
+        ...(input.orbs !== undefined ? { orbs: input.orbs } : {}),
+        active_channel_key: input.chatChannel,
+      });
 
       return { status: "created", player: await this.loadPlayerDetailsOrThrow(trx, player.id) };
     });
   }
 
-  async ensureMinecraftPlayerIdentity(input: {
-    mojangId: string;
-    username: string;
-    serverId: string;
-  }) {
-    return this.db.transaction().execute(async (trx) => {
-      const existing = await trx
-        .selectFrom("players")
-        .select(["id", "mojang_id", "actor_id", "username"])
-        .where("mojang_id", "=", input.mojangId)
-        .forUpdate()
-        .executeTakeFirst();
-
-      if (existing) {
-        await trx
-          .updateTable("players")
-          .set({
-            username: input.username,
-            last_seen_at_ms: sql`get_unix_ms ()`,
-            last_server_id: input.serverId,
-            deleted_at_ms: null,
-            deleted_reason: null,
-          })
-          .where("id", "=", existing.id)
-          .execute();
-        await trx
-          .insertInto("player_profiles")
-          .values({ player_id: existing.id })
-          .onConflict((oc) => oc.column("player_id").doNothing())
-          .execute();
-
-        return { ...existing, username: input.username };
-      }
-
-      const actor = await trx
-        .insertInto("actors")
-        .values({ name: input.username, type: "user" })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      const player = await trx
-        .insertInto("players")
-        .values({
-          mojang_id: input.mojangId,
-          actor_id: actor.id,
-          username: input.username,
-          flags: "0",
-          last_seen_at_ms: sql`get_unix_ms ()`,
-          last_server_id: input.serverId,
-        })
-        .returning(["id", "mojang_id", "actor_id", "username"])
-        .executeTakeFirstOrThrow();
-      await trx.insertInto("player_profiles").values({ player_id: player.id }).execute();
-
-      return player;
-    });
-  }
-
-  async getPlayerIdentityByMojangId(mojangId: string) {
-    return this.db
-      .selectFrom("players")
-      .select(["id", "mojang_id", "actor_id", "username"])
-      .where("mojang_id", "=", mojangId)
-      .where("deleted_at_ms", "is", null)
-      .executeTakeFirst();
-  }
-
   async updatePlayer(id: string, input: UpdatePlayerBody): Promise<PlayerDetailsRecord | null> {
     return this.db.transaction().execute(async (trx) => {
-      const playerExists = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", id)
-        .where("deleted_at_ms", "is", null)
-        .executeTakeFirst();
-
-      if (!playerExists) {
+      if (!(await this.activePlayerExists(trx, id))) {
         return null;
       }
 
@@ -298,39 +199,70 @@ export class PlayerPgRepository implements PlayerRepository {
     });
   }
 
-  async updateProfile(id: string, input: UpdateProfileBody) {
-    return this.db.transaction().execute(async (trx) => {
-      const profileUpdate: {
-        bio?: string | null;
-        pronouns?: string | null;
-        featured_badge_id?: number | null;
-        locale?: string;
-        // preferences not implemented
-      } = {};
+  async deletePlayer(id: string): Promise<boolean> {
+    const result = await this.db
+      .updateTable("players")
+      .set({ deleted_at_ms: sql`get_unix_ms ()`, deleted_reason: "api_delete" })
+      .where("id", "=", id)
+      .where("deleted_at_ms", "is", null)
+      .executeTakeFirst();
 
-      if (input.bio !== undefined) {
-        profileUpdate.bio = input.bio;
-      }
-      if (input.pronouns !== undefined) {
-        profileUpdate.pronouns = input.pronouns;
-      }
-      if (input.featured_badge_id !== undefined) {
-        profileUpdate.featured_badge_id = input.featured_badge_id;
-      }
-      if (input.locale !== undefined) {
-        profileUpdate.locale = input.locale;
-      }
-      // preferences not implemented
-
-      return await trx
-        .updateTable("player_profiles")
-        .set(profileUpdate)
-        .where("player_id", "=", id)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-    });
+    return result.numUpdatedRows > 0n;
   }
 
+  // Player profiles
+  async findProfileByPlayerId(id: string): Promise<PlayerProfileRow | null> {
+    const profile = await this.db
+      .selectFrom("player_profiles")
+      .selectAll()
+      .where("player_id", "=", id)
+      .executeTakeFirst();
+
+    return profile ?? null;
+  }
+
+  async updateProfile(id: string, input: UpdateProfileBody) {
+    const profileUpdate: {
+      bio?: string | null;
+      pronouns?: string | null;
+      featured_badge_id?: number | null;
+      locale?: string;
+      // preferences not implemented
+    } = {};
+
+    if (input.bio !== undefined) {
+      profileUpdate.bio = input.bio;
+    }
+    if (input.pronouns !== undefined) {
+      profileUpdate.pronouns = input.pronouns;
+    }
+    if (input.featured_badge_id !== undefined) {
+      profileUpdate.featured_badge_id = input.featured_badge_id;
+    }
+    if (input.locale !== undefined) {
+      profileUpdate.locale = input.locale;
+    }
+    // preferences not implemented
+
+    return this.db
+      .updateTable("player_profiles")
+      .set(profileUpdate)
+      .where("player_id", "=", id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+  }
+
+  // Player flags
+  async listFlagDefinitions(includeInactive: boolean): Promise<PlayerFlagDefinition[]> {
+    return this.db
+      .selectFrom("player_flag_definitions")
+      .selectAll()
+      .$if(!includeInactive, (qb) => qb.where("is_active", "=", true))
+      .orderBy("bit_position", "asc")
+      .execute();
+  }
+
+  // Rank assignments
   async replaceRankAssignment(
     playerId: string,
     groupKey: string,
@@ -338,14 +270,7 @@ export class PlayerPgRepository implements PlayerRepository {
     input: ReplaceRankAssignmentInput,
   ) {
     return this.db.transaction().execute(async (trx) => {
-      const playerExists = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", playerId)
-        .where("deleted_at_ms", "is", null)
-        .executeTakeFirst();
-
-      if (!playerExists) {
+      if (!(await this.activePlayerExists(trx, playerId))) {
         return null;
       }
 
@@ -374,16 +299,40 @@ export class PlayerPgRepository implements PlayerRepository {
     });
   }
 
+  async deleteRankAssignment(
+    playerId: string,
+    groupKey: string,
+    rankKey: string,
+  ): Promise<boolean> {
+    const result = await this.db
+      .deleteFrom("player_ranks")
+      .where("player_id", "=", playerId)
+      .where("group_key", "=", groupKey)
+      .where("rank_key", "=", rankKey)
+      .executeTakeFirst();
+
+    return result.numDeletedRows > 0n;
+  }
+
+  // Badge assignments
+  async listBadgeAssignments(playerId: string) {
+    return this.db.transaction().execute(async (trx) => {
+      if (!(await this.activePlayerExists(trx, playerId))) {
+        return null;
+      }
+
+      return await trx
+        .selectFrom("player_badges")
+        .selectAll()
+        .where("player_id", "=", playerId)
+        .orderBy("badge_id", "asc")
+        .execute();
+    });
+  }
+
   async createBadgeAssignment(playerId: string, input: CreatePlayerBadgeAssignmentBody) {
     return this.db.transaction().execute(async (trx) => {
-      const playerExists = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", playerId)
-        .where("deleted_at_ms", "is", null)
-        .executeTakeFirst();
-
-      if (!playerExists) {
+      if (!(await this.activePlayerExists(trx, playerId))) {
         return { status: "player_not_found" } as const;
       }
 
@@ -416,16 +365,30 @@ export class PlayerPgRepository implements PlayerRepository {
     });
   }
 
-  async listNicknames(playerId: string) {
+  async deleteBadgeAssignment(playerId: string, badgeId: number) {
     return this.db.transaction().execute(async (trx) => {
-      const playerExists = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", playerId)
-        .where("deleted_at_ms", "is", null)
+      if (!(await this.activePlayerExists(trx, playerId))) {
+        return { status: "player_not_found" } as const;
+      }
+
+      const result = await trx
+        .deleteFrom("player_badges")
+        .where("player_id", "=", playerId)
+        .where("badge_id", "=", badgeId)
         .executeTakeFirst();
 
-      if (!playerExists) {
+      if (result.numDeletedRows === 0n) {
+        return { status: "badge_not_found" } as const;
+      }
+
+      return { status: "deleted" } as const;
+    });
+  }
+
+  // Nicknames
+  async listNicknames(playerId: string) {
+    return this.db.transaction().execute(async (trx) => {
+      if (!(await this.activePlayerExists(trx, playerId))) {
         return null;
       }
 
@@ -439,19 +402,9 @@ export class PlayerPgRepository implements PlayerRepository {
     });
   }
 
-  async assignNickname(
-    playerId: string,
-    input: { nickname: string; coverRankKey: string | null; meta?: unknown },
-  ) {
+  async assignNickname(playerId: string, input: AssignNicknameInput) {
     return this.db.transaction().execute(async (trx) => {
-      const playerExists = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", playerId)
-        .where("deleted_at_ms", "is", null)
-        .executeTakeFirst();
-
-      if (!playerExists) {
+      if (!(await this.activePlayerExists(trx, playerId))) {
         return { status: "player_not_found" } as const;
       }
 
@@ -514,14 +467,7 @@ export class PlayerPgRepository implements PlayerRepository {
 
   async revokeActiveNickname(playerId: string, revokedByActorId: string) {
     return this.db.transaction().execute(async (trx) => {
-      const playerExists = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", playerId)
-        .where("deleted_at_ms", "is", null)
-        .executeTakeFirst();
-
-      if (!playerExists) {
+      if (!(await this.activePlayerExists(trx, playerId))) {
         return { status: "player_not_found" } as const;
       }
 
@@ -543,59 +489,67 @@ export class PlayerPgRepository implements PlayerRepository {
     });
   }
 
-  async deletePlayer(id: string): Promise<boolean> {
-    const result = await this.db
-      .updateTable("players")
-      .set({ deleted_at_ms: sql`get_unix_ms ()`, deleted_reason: "api_delete" })
-      .where("id", "=", id)
+  // Private helpers
+  private async activePlayerExists(executor: DbExecutor, playerId: string): Promise<boolean> {
+    const player = await executor
+      .selectFrom("players")
+      .select("id")
+      .where("id", "=", playerId)
       .where("deleted_at_ms", "is", null)
       .executeTakeFirst();
 
-    return result.numUpdatedRows > 0n;
+    return player !== undefined;
   }
 
-  async deleteRankAssignment(
+  private async createPlayerWithActorAndProfile(
+    trx: Transaction<DB>,
+    input: { mojangId: string; username: string },
+    defaults: Pick<
+      InsertObject<DB, "players">,
+      "id" | "flags" | "orbs" | "active_channel_key" | "last_seen_at_ms" | "last_server_id"
+    >,
+  ): Promise<PlayerIdentityRecord> {
+    const actor = await trx
+      .insertInto("actors")
+      .values({ name: input.username, type: "user" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const player = await trx
+      .insertInto("players")
+      .values({
+        ...defaults,
+        mojang_id: input.mojangId,
+        actor_id: actor.id,
+        username: input.username,
+      })
+      .returning(["id", "mojang_id", "actor_id", "username"])
+      .executeTakeFirstOrThrow();
+    await trx.insertInto("player_profiles").values({ player_id: player.id }).execute();
+
+    return player;
+  }
+
+  private async updateExistingPlayerIdentity(
+    trx: Transaction<DB>,
     playerId: string,
-    groupKey: string,
-    rankKey: string,
-  ): Promise<boolean> {
-    return this.db.transaction().execute(async (trx) => {
-      const result = await trx
-        .deleteFrom("player_ranks")
-        .where("player_id", "=", playerId)
-        .where("group_key", "=", groupKey)
-        .where("rank_key", "=", rankKey)
-        .executeTakeFirst();
-
-      return result.numDeletedRows > 0n;
-    });
-  }
-
-  async deleteBadgeAssignment(playerId: string, badgeId: number) {
-    return this.db.transaction().execute(async (trx) => {
-      const playerExists = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", playerId)
-        .where("deleted_at_ms", "is", null)
-        .executeTakeFirst();
-
-      if (!playerExists) {
-        return { status: "player_not_found" } as const;
-      }
-
-      const result = await trx
-        .deleteFrom("player_badges")
-        .where("player_id", "=", playerId)
-        .where("badge_id", "=", badgeId)
-        .executeTakeFirst();
-
-      if (result.numDeletedRows === 0n) {
-        return { status: "badge_not_found" } as const;
-      }
-
-      return { status: "deleted" } as const;
-    });
+    username: string,
+    activity: Pick<UpdateObject<DB, "players">, "last_seen_at_ms" | "last_server_id"> = {},
+  ): Promise<void> {
+    await trx
+      .updateTable("players")
+      .set({
+        ...activity,
+        username,
+        deleted_at_ms: null,
+        deleted_reason: null,
+      })
+      .where("id", "=", playerId)
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("player_profiles")
+      .values({ player_id: playerId })
+      .onConflict((oc) => oc.column("player_id").doNothing())
+      .execute();
   }
 
   private async loadPlayerDetails(
