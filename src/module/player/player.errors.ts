@@ -22,30 +22,6 @@ export class PlayerNotFoundError extends NotFoundError {
   }
 }
 
-export class GroupNotFoundError extends NotFoundError {
-  readonly groupId: string;
-
-  constructor(groupId: string) {
-    super({
-      code: "GROUP_NOT_FOUND",
-      message: "Group not found.",
-    });
-    this.groupId = groupId;
-  }
-}
-
-export class RankNotFoundError extends NotFoundError {
-  readonly rankId: string;
-
-  constructor(rankId: string) {
-    super({
-      code: "RANK_NOT_FOUND",
-      message: "Rank not found.",
-    });
-    this.rankId = rankId;
-  }
-}
-
 export class PlayerNicknameNotFoundError extends NotFoundError {
   readonly playerId: string;
 
@@ -56,19 +32,6 @@ export class PlayerNicknameNotFoundError extends NotFoundError {
     });
 
     this.playerId = playerId;
-  }
-}
-
-export class BadgeNotFoundError extends NotFoundError {
-  readonly badgeId: number;
-
-  constructor(badgeId: number) {
-    super({
-      code: "BADGE_NOT_FOUND",
-      message: "Badge not found.",
-    });
-
-    this.badgeId = badgeId;
   }
 }
 
@@ -95,29 +58,5 @@ export class PlayerNicknameConflictError extends ConflictError {
     });
 
     this.nickname = nickname;
-  }
-}
-
-export class GroupAlreadyExistsError extends ConflictError {
-  readonly groupId: string;
-
-  constructor(groupId: string) {
-    super({
-      code: "GROUP_ALREADY_EXISTS",
-      message: "Group already exists.",
-    });
-    this.groupId = groupId;
-  }
-}
-
-export class RankAlreadyExistsError extends ConflictError {
-  readonly rankId: string;
-
-  constructor(rankId: string) {
-    super({
-      code: "RANK_ALREADY_EXISTS",
-      message: "Rank already exists.",
-    });
-    this.rankId = rankId;
   }
 }

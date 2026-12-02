@@ -1,70 +1,77 @@
-import { type InsertObject, type Kysely, sql, type Transaction, type UpdateObject } from "kysely";
+import { sql, type InsertObject, type Kysely, type Transaction, type UpdateObject } from "kysely";
 
-import type { DB } from "@/db/types.js";
-import type { PlayerFlagDefinition } from "@/module/player/player-flags.js";
-import type {
-  AssignNicknameInput,
-  CreatePlayerResult,
-  MinecraftPlayerIdentityInput,
-  PlayerDetailsRecord,
-  PlayerIdentityRecord,
-  PlayerProfileRow,
-  PlayerRepository,
-} from "@/module/player/player.repository.js";
-import type {
-  CreatePlayerBody,
-  CreatePlayerBadgeAssignmentBody,
-  ListPlayersQuery,
-  ReplaceRankAssignmentInput,
-  SearchPlayersQuery,
-  UpdatePlayerBody,
-  UpdateProfileBody,
-} from "@/module/player/player.schemas.js";
 import type { DbExecutor } from "@/db/index.js";
+import type { DB } from "@/db/types.js";
 import { isPgErrorCode, PgErrorCode } from "@/shared/db/pg-error.utils.js";
+import type { PlayerFlagDefinition } from "./player-flags.js";
+import { PlayerUsernameConflictError } from "./player.errors.js";
+import { effectivePlayerFlags, storedPlayerFlags } from "./player.flag-projection.js";
+import { PlayerAssignmentPgRepository } from "./player.assignments.pg-repository.js";
+import { PlayerNicknamePgRepository } from "./player.nicknames.pg-repository.js";
+import { PlayerProfilePgRepository } from "./player.profile.pg-repository.js";
+import { identityColumns, lockActivePlayer, lockMinecraftIdentity } from "./player.pg-queries.js";
+import type {
+  CreatePlayerInput,
+  ListPlayersInput,
+  MinecraftPlayerIdentityInput,
+  PlayerPatch,
+  SearchPlayersInput,
+} from "./player.operations.js";
+import type { PlayerDetailsRecord, PlayerIdentityRecord } from "./player.records.js";
+import type { CreatePlayerResult, PlayerRepository } from "./player.repository.js";
 
 export class PlayerPgRepository implements PlayerRepository {
-  constructor(private readonly db: Kysely<DB>) {}
+  readonly profiles: PlayerProfilePgRepository;
+  readonly assignments: PlayerAssignmentPgRepository;
+  readonly nicknames: PlayerNicknamePgRepository;
 
-  // Player identity
+  constructor(private readonly db: Kysely<DB>) {
+    this.profiles = new PlayerProfilePgRepository(db);
+    this.assignments = new PlayerAssignmentPgRepository(db);
+    this.nicknames = new PlayerNicknamePgRepository(db);
+  }
+
   async ensureMinecraftPlayerIdentity(
     input: MinecraftPlayerIdentityInput,
   ): Promise<PlayerIdentityRecord> {
-    return this.db.transaction().execute(async (trx) => {
-      const existing = await trx
-        .selectFrom("players")
-        .select(["id", "mojang_id", "actor_id", "username"])
-        .where("mojang_id", "=", input.mojangId)
-        .forUpdate()
-        .executeTakeFirst();
+    return this.db
+      .transaction()
+      .execute(async (trx) => {
+        await lockMinecraftIdentity(trx, input.mojangId);
+        const existing = await trx
+          .selectFrom("players")
+          .select(identityColumns)
+          .where("mojang_id", "=", input.mojangId)
+          .forUpdate()
+          .executeTakeFirst();
 
-      if (existing) {
-        await this.updateExistingPlayerIdentity(trx, existing.id, input.username, {
+        if (existing) {
+          await this.updateExistingPlayerIdentity(trx, existing.id, input.username, {
+            last_seen_at_ms: sql`get_unix_ms ()`,
+            last_server_id: input.serverId,
+          });
+          return { ...existing, username: input.username };
+        }
+
+        return this.createPlayerWithActorAndProfile(trx, input, {
+          flags: "0",
           last_seen_at_ms: sql`get_unix_ms ()`,
           last_server_id: input.serverId,
         });
-        return { ...existing, username: input.username };
-      }
-
-      return this.createPlayerWithActorAndProfile(trx, input, {
-        flags: "0",
-        last_seen_at_ms: sql`get_unix_ms ()`,
-        last_server_id: input.serverId,
-      });
-    });
+      })
+      .catch(rethrowIdentityConflict);
   }
 
   async getPlayerIdentityByMojangId(mojangId: string) {
     return this.db
       .selectFrom("players")
-      .select(["id", "mojang_id", "actor_id", "username"])
+      .select(identityColumns)
       .where("mojang_id", "=", mojangId)
       .where("deleted_at_ms", "is", null)
       .executeTakeFirst();
   }
 
-  // Player management
-  async listPlayers({ limit, offset, username }: ListPlayersQuery) {
+  async listPlayers({ limit, offset, username }: ListPlayersInput) {
     return this.db
       .selectFrom("players")
       .select([
@@ -72,37 +79,31 @@ export class PlayerPgRepository implements PlayerRepository {
         "players.mojang_id",
         "players.actor_id",
         "players.username",
-        "players.flags",
         "players.orbs",
         "players.active_channel_key",
       ])
+      .select(effectivePlayerFlags().as("flags"))
       .$if(username !== undefined, (qb) => qb.where("players.username", "ilike", `%${username}%`))
       .where("players.deleted_at_ms", "is", null)
       .orderBy("players.username", "asc")
+      .orderBy("players.id", "asc")
       .limit(limit)
       .offset(offset)
       .execute();
   }
 
-  async searchPlayers({ q, limit, sensitive }: SearchPlayersQuery) {
+  async searchPlayers({ q, limit, sensitive }: SearchPlayersInput) {
     const pattern = `%${q}%`;
     const prefixPattern = `${q}%`;
 
     return this.db
       .selectFrom("players")
-      .leftJoin("player_nicknames as active_nicknames", (join) =>
-        join
-          .onRef("active_nicknames.player_id", "=", "players.id")
-          .on("active_nicknames.is_active", "=", true),
-      )
       .select([
         "players.id",
         "players.mojang_id",
         "players.actor_id",
         "players.username",
         "players.deleted_at_ms",
-        "active_nicknames.nickname as active_nickname",
-        "active_nicknames.cover_rank_key as active_nickname_cover_rank_key",
       ])
       .where("players.username", "ilike", pattern)
       .$if(!sensitive, (qb) => qb.where("players.deleted_at_ms", "is", null))
@@ -123,80 +124,77 @@ export class PlayerPgRepository implements PlayerRepository {
   }
 
   async findPlayerById(id: string): Promise<PlayerDetailsRecord | null> {
-    return this.loadPlayerDetails(this.db, id);
+    return this.db
+      .transaction()
+      .setIsolationLevel("repeatable read")
+      .execute((trx) => this.loadPlayerDetails(trx, id));
   }
 
-  async createPlayer(input: CreatePlayerBody): Promise<CreatePlayerResult> {
-    return this.db.transaction().execute(async (trx) => {
-      // Mojang IDs establish Minecraft identity. Names never link identities.
-      const existing = await trx
-        .selectFrom("players")
-        .select(["id", "deleted_at_ms"])
-        .where("mojang_id", "=", input.mojangId)
-        .forUpdate()
-        .executeTakeFirst();
+  async createPlayer(input: CreatePlayerInput): Promise<CreatePlayerResult> {
+    return this.db
+      .transaction()
+      .execute(async (trx): Promise<CreatePlayerResult> => {
+        // Mojang IDs establish Minecraft identity. Names never link identities.
+        await lockMinecraftIdentity(trx, input.mojangId);
+        const existing = await trx
+          .selectFrom("players")
+          .select(["id", "deleted_at_ms"])
+          .where("mojang_id", "=", input.mojangId)
+          .forUpdate()
+          .executeTakeFirst();
 
-      if (existing && existing.deleted_at_ms === null) {
-        return { status: "player_exists" };
-      }
+        if (existing && existing.deleted_at_ms === null) {
+          return { status: "player_exists" };
+        }
 
-      if (existing) {
-        // Restoring an archive preserves its IDs and gameplay state. Supplied creation
-        // defaults must not reset balances, flags, or channel preferences.
-        await this.updateExistingPlayerIdentity(trx, existing.id, input.username);
-        return { status: "created", player: await this.loadPlayerDetailsOrThrow(trx, existing.id) };
-      }
+        if (existing) {
+          // Restoring an archive preserves its IDs and gameplay state. Supplied creation
+          // defaults must not reset balances, flags, or channel preferences.
+          await this.updateExistingPlayerIdentity(trx, existing.id, input.username);
+          return {
+            status: "created",
+            player: await this.loadPlayerDetailsOrThrow(trx, existing.id),
+          };
+        }
 
-      const player = await this.createPlayerWithActorAndProfile(trx, input, {
-        ...(input.id ? { id: input.id } : {}),
-        flags: input.flags,
-        ...(input.orbs !== undefined ? { orbs: input.orbs } : {}),
-        active_channel_key: input.chatChannel,
-      });
+        const player = await this.createPlayerWithActorAndProfile(trx, input, {
+          ...(input.id ? { id: input.id } : {}),
+          flags: storedPlayerFlags(input.flags),
+          ...(input.orbs !== undefined ? { orbs: input.orbs } : {}),
+          active_channel_key: input.chatChannel,
+        });
 
-      return { status: "created", player: await this.loadPlayerDetailsOrThrow(trx, player.id) };
-    });
+        return { status: "created", player: await this.loadPlayerDetailsOrThrow(trx, player.id) };
+      })
+      .catch(rethrowIdentityConflict);
   }
 
-  async updatePlayer(id: string, input: UpdatePlayerBody): Promise<PlayerDetailsRecord | null> {
-    return this.db.transaction().execute(async (trx) => {
-      if (!(await this.activePlayerExists(trx, id))) {
-        return null;
-      }
+  async updatePlayer(id: string, input: PlayerPatch): Promise<PlayerDetailsRecord | null> {
+    return this.db
+      .transaction()
+      .execute(async (trx) => {
+        if (!(await lockActivePlayer(trx, id))) return null;
 
-      const playerUpdate: {
-        username?: string;
-        flags?: string;
-        orbs?: string;
-        active_channel_key?: UpdatePlayerBody["chatChannel"];
-      } = {};
+        const patch: UpdateObject<DB, "players"> = {
+          username: input.username,
+          flags: input.flags === undefined ? undefined : storedPlayerFlags(input.flags),
+          orbs: input.orbs,
+          active_channel_key: input.chatChannel,
+          last_seen_at_ms: input.lastSeenAtMs,
+          last_server_id: input.lastServerId,
+        };
 
-      if (input.username !== undefined) {
-        playerUpdate.username = input.username;
-      }
+        if (Object.values(patch).some((value) => value !== undefined)) {
+          await trx
+            .updateTable("players")
+            .set(patch)
+            .where("id", "=", id)
+            .executeTakeFirstOrThrow();
+        }
 
-      if (input.flags !== undefined) {
-        playerUpdate.flags = input.flags;
-      }
-
-      if (input.orbs !== undefined) {
-        playerUpdate.orbs = input.orbs;
-      }
-
-      if (input.chatChannel !== undefined) {
-        playerUpdate.active_channel_key = input.chatChannel;
-      }
-
-      if (Object.keys(playerUpdate).length > 0) {
-        await trx
-          .updateTable("players")
-          .set(playerUpdate)
-          .where("id", "=", id)
-          .executeTakeFirstOrThrow();
-      }
-
-      return this.loadPlayerDetailsOrThrow(trx, id);
-    });
+        return this.loadPlayerDetailsOrThrow(trx, id);
+      })
+      .catch(rethrowIdentityConflict);
   }
 
   async deletePlayer(id: string): Promise<boolean> {
@@ -210,49 +208,6 @@ export class PlayerPgRepository implements PlayerRepository {
     return result.numUpdatedRows > 0n;
   }
 
-  // Player profiles
-  async findProfileByPlayerId(id: string): Promise<PlayerProfileRow | null> {
-    const profile = await this.db
-      .selectFrom("player_profiles")
-      .selectAll()
-      .where("player_id", "=", id)
-      .executeTakeFirst();
-
-    return profile ?? null;
-  }
-
-  async updateProfile(id: string, input: UpdateProfileBody) {
-    const profileUpdate: {
-      bio?: string | null;
-      pronouns?: string | null;
-      featured_badge_id?: number | null;
-      locale?: string;
-      // preferences not implemented
-    } = {};
-
-    if (input.bio !== undefined) {
-      profileUpdate.bio = input.bio;
-    }
-    if (input.pronouns !== undefined) {
-      profileUpdate.pronouns = input.pronouns;
-    }
-    if (input.featured_badge_id !== undefined) {
-      profileUpdate.featured_badge_id = input.featured_badge_id;
-    }
-    if (input.locale !== undefined) {
-      profileUpdate.locale = input.locale;
-    }
-    // preferences not implemented
-
-    return this.db
-      .updateTable("player_profiles")
-      .set(profileUpdate)
-      .where("player_id", "=", id)
-      .returningAll()
-      .executeTakeFirstOrThrow();
-  }
-
-  // Player flags
   async listFlagDefinitions(includeInactive: boolean): Promise<PlayerFlagDefinition[]> {
     return this.db
       .selectFrom("player_flag_definitions")
@@ -260,245 +215,6 @@ export class PlayerPgRepository implements PlayerRepository {
       .$if(!includeInactive, (qb) => qb.where("is_active", "=", true))
       .orderBy("bit_position", "asc")
       .execute();
-  }
-
-  // Rank assignments
-  async replaceRankAssignment(
-    playerId: string,
-    groupKey: string,
-    rankKey: string,
-    input: ReplaceRankAssignmentInput,
-  ) {
-    return this.db.transaction().execute(async (trx) => {
-      if (!(await this.activePlayerExists(trx, playerId))) {
-        return null;
-      }
-
-      const assignmentValues = {
-        source: input.source ?? null,
-        assigned_by_actor_id: input.assignedByActorId ?? null,
-      };
-
-      return await trx
-        .insertInto("player_ranks")
-        .values({
-          player_id: playerId,
-          group_key: groupKey,
-          rank_key: rankKey,
-          ...assignmentValues,
-        })
-        .onConflict((oc) =>
-          oc.columns(["player_id", "group_key"]).doUpdateSet({
-            rank_key: rankKey,
-            assigned_at_ms: sql`get_unix_ms ()`,
-            ...assignmentValues,
-          }),
-        )
-        .returningAll()
-        .executeTakeFirst();
-    });
-  }
-
-  async deleteRankAssignment(
-    playerId: string,
-    groupKey: string,
-    rankKey: string,
-  ): Promise<boolean> {
-    const result = await this.db
-      .deleteFrom("player_ranks")
-      .where("player_id", "=", playerId)
-      .where("group_key", "=", groupKey)
-      .where("rank_key", "=", rankKey)
-      .executeTakeFirst();
-
-    return result.numDeletedRows > 0n;
-  }
-
-  // Badge assignments
-  async listBadgeAssignments(playerId: string) {
-    return this.db.transaction().execute(async (trx) => {
-      if (!(await this.activePlayerExists(trx, playerId))) {
-        return null;
-      }
-
-      return await trx
-        .selectFrom("player_badges")
-        .selectAll()
-        .where("player_id", "=", playerId)
-        .orderBy("badge_id", "asc")
-        .execute();
-    });
-  }
-
-  async createBadgeAssignment(playerId: string, input: CreatePlayerBadgeAssignmentBody) {
-    return this.db.transaction().execute(async (trx) => {
-      if (!(await this.activePlayerExists(trx, playerId))) {
-        return { status: "player_not_found" } as const;
-      }
-
-      const badgeExists = await trx
-        .selectFrom("badges")
-        .select("id")
-        .where("id", "=", input.badgeId)
-        .executeTakeFirst();
-
-      if (!badgeExists) {
-        return { status: "badge_not_found" } as const;
-      }
-
-      const badge = await trx
-        .insertInto("player_badges")
-        .values({
-          player_id: playerId,
-          badge_id: input.badgeId,
-          source: input.source ?? null,
-        })
-        .onConflict((oc) =>
-          oc.columns(["player_id", "badge_id"]).doUpdateSet({
-            source: input.source ?? null,
-          }),
-        )
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      return { status: "assigned", badge } as const;
-    });
-  }
-
-  async deleteBadgeAssignment(playerId: string, badgeId: number) {
-    return this.db.transaction().execute(async (trx) => {
-      if (!(await this.activePlayerExists(trx, playerId))) {
-        return { status: "player_not_found" } as const;
-      }
-
-      const result = await trx
-        .deleteFrom("player_badges")
-        .where("player_id", "=", playerId)
-        .where("badge_id", "=", badgeId)
-        .executeTakeFirst();
-
-      if (result.numDeletedRows === 0n) {
-        return { status: "badge_not_found" } as const;
-      }
-
-      return { status: "deleted" } as const;
-    });
-  }
-
-  // Nicknames
-  async listNicknames(playerId: string) {
-    return this.db.transaction().execute(async (trx) => {
-      if (!(await this.activePlayerExists(trx, playerId))) {
-        return null;
-      }
-
-      return trx
-        .selectFrom("player_nicknames")
-        .selectAll()
-        .where("player_id", "=", playerId)
-        .orderBy("created_at_ms", "desc")
-        .orderBy("id", "desc")
-        .execute();
-    });
-  }
-
-  async assignNickname(playerId: string, input: AssignNicknameInput) {
-    return this.db.transaction().execute(async (trx) => {
-      if (!(await this.activePlayerExists(trx, playerId))) {
-        return { status: "player_not_found" } as const;
-      }
-
-      if (input.coverRankKey !== null) {
-        const rankExists = await trx
-          .selectFrom("ranks")
-          .select("key")
-          .where("key", "=", input.coverRankKey)
-          .executeTakeFirst();
-
-        if (!rankExists) {
-          return { status: "rank_not_found" } as const;
-        }
-      }
-
-      const activeForPlayer = await trx
-        .selectFrom("player_nicknames")
-        .select("id")
-        .where("player_id", "=", playerId)
-        .where("is_active", "=", true)
-        .executeTakeFirst();
-
-      if (activeForPlayer) {
-        const updated = await trx
-          .updateTable("player_nicknames")
-          .set({
-            nickname: input.nickname,
-            cover_rank_key: input.coverRankKey,
-            meta: JSON.stringify(input.meta ?? {}),
-          })
-          .where("id", "=", activeForPlayer.id)
-          .returningAll()
-          .executeTakeFirstOrThrow();
-
-        return { status: "assigned", nickname: updated } as const;
-      }
-
-      try {
-        const nickname = await trx
-          .insertInto("player_nicknames")
-          .values({
-            player_id: playerId,
-            nickname: input.nickname,
-            cover_rank_key: input.coverRankKey,
-            meta: JSON.stringify(input.meta ?? {}),
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
-
-        return { status: "assigned", nickname } as const;
-      } catch (error) {
-        if (isPgErrorCode(error, PgErrorCode.UniqueViolation)) {
-          return { status: "nickname_conflict" } as const;
-        }
-
-        throw error;
-      }
-    });
-  }
-
-  async revokeActiveNickname(playerId: string, revokedByActorId: string) {
-    return this.db.transaction().execute(async (trx) => {
-      if (!(await this.activePlayerExists(trx, playerId))) {
-        return { status: "player_not_found" } as const;
-      }
-
-      const nickname = await trx
-        .updateTable("player_nicknames")
-        .set({
-          is_active: false,
-          revoked_by_actor_id: revokedByActorId,
-          revoked_at_ms: sql`get_unix_ms ()`,
-        })
-        .where("player_id", "=", playerId)
-        .where("is_active", "=", true)
-        .returningAll()
-        .executeTakeFirst();
-
-      return nickname
-        ? ({ status: "revoked", nickname } as const)
-        : ({ status: "nickname_not_found" } as const);
-    });
-  }
-
-  // Private helpers
-  private async activePlayerExists(executor: DbExecutor, playerId: string): Promise<boolean> {
-    const player = await executor
-      .selectFrom("players")
-      .select("id")
-      .where("id", "=", playerId)
-      .where("deleted_at_ms", "is", null)
-      .executeTakeFirst();
-
-    return player !== undefined;
   }
 
   private async createPlayerWithActorAndProfile(
@@ -522,7 +238,7 @@ export class PlayerPgRepository implements PlayerRepository {
         actor_id: actor.id,
         username: input.username,
       })
-      .returning(["id", "mojang_id", "actor_id", "username"])
+      .returning(identityColumns)
       .executeTakeFirstOrThrow();
     await trx.insertInto("player_profiles").values({ player_id: player.id }).execute();
 
@@ -558,25 +274,18 @@ export class PlayerPgRepository implements PlayerRepository {
   ): Promise<PlayerDetailsRecord | null> {
     const player = await executor
       .selectFrom("players")
-      .leftJoin("player_nicknames as active_nicknames", (join) =>
-        join
-          .onRef("active_nicknames.player_id", "=", "players.id")
-          .on("active_nicknames.is_active", "=", true),
-      )
       .select([
         "players.id",
         "players.mojang_id",
         "players.actor_id",
         "players.username",
-        "players.flags",
         "players.orbs",
         "players.active_channel_key",
         "players.created_at_ms",
         "players.last_seen_at_ms",
         "players.last_server_id",
-        "active_nicknames.nickname as active_nickname",
-        "active_nicknames.cover_rank_key as active_nickname_cover_rank_key",
       ])
+      .select(effectivePlayerFlags().as("flags"))
       .where("players.id", "=", id)
       .where("players.deleted_at_ms", "is", null)
       .executeTakeFirst();
@@ -628,4 +337,14 @@ export class PlayerPgRepository implements PlayerRepository {
 
     return player;
   }
+}
+
+function rethrowIdentityConflict(error: unknown): never {
+  if (
+    isPgErrorCode(error, PgErrorCode.UniqueViolation) &&
+    error.constraint === "players_username_key"
+  ) {
+    throw new PlayerUsernameConflictError();
+  }
+  throw error;
 }

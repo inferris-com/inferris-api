@@ -12,6 +12,7 @@ import { loadActorSummaries } from "@/module/actor/actor-summary.js";
 import { ReportPgRepository } from "@/module/report/report.pg-repository.js";
 import { PlayerPgRepository } from "@/module/player/player.pg-repository.js";
 import { PlayerService } from "@/module/player/player.service.js";
+import { WatchlistPgRepository } from "@/module/watchlist/watchlist.pg-repository.js";
 import { PunishmentPgRepository } from "@/module/punishment/punishment.pg-repository.js";
 import type { PunishmentPublisher } from "@/module/punishment/punishment.publisher.js";
 import { PunishmentService } from "@/module/punishment/punishment.service.js";
@@ -53,6 +54,14 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     await createTables(migrationDb);
     await allowDisplayLabels(migrationDb);
     await enforceUniqueArgusActor(migrationDb);
+    await db
+      .insertInto("player_flag_definitions")
+      .values(
+        ["STAFF", "VANISHED", "NICKED", "MUTED", "BANNED", "WATCHLISTED"].map(
+          (flag_key, bit_position) => ({ flag_key, bit_position, label: flag_key }),
+        ),
+      )
+      .execute();
     await db.insertInto("chat_channels").values({ key: "global" }).execute();
     await db.insertInto("groups").values({ key: "test", label: "Test" }).execute();
     await db
@@ -232,7 +241,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
 
   test("archival and explicit restoration preserve identity, gameplay state, and moderation history", async () => {
     const player = await createPlayer("Archived");
-    await service.updatePlayer(player.id, { flags: "8", orbs: "1234" });
+    await service.updatePlayer(player.id, { flags: "2", orbs: "1234" });
     await db
       .updateTable("player_profiles")
       .set({ bio: "Keep me" })
@@ -266,7 +275,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       actorId: player.actorId,
       mojangId: player.mojangId,
       username: "Restored",
-      flags: "8",
+      flags: "18",
       orbs: "1234",
     });
     expect(
@@ -317,7 +326,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       id,
       mojangId,
       username: "SharedProvision",
-      flags: "8",
+      flags: "2",
       orbs: "321",
       chatChannel: "global" as const,
     };
@@ -331,11 +340,11 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       id,
       mojang_id: mojangId,
       username: input.username,
-      flags: "8",
+      flags: "2",
       orbs: "321",
       last_server_id: null,
     });
-    expect(await players.updateProfile(id, { bio: "Preserved" })).toMatchObject({
+    expect(await players.profiles.update(id, { bio: "Preserved" })).toMatchObject({
       bio: "Preserved",
     });
 
@@ -351,7 +360,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       username: "Synchronized",
     });
     const after = await players.findPlayerById(id);
-    expect(after?.player).toMatchObject({ flags: "8", orbs: "321", last_server_id: serverId });
+    expect(after?.player).toMatchObject({ flags: "2", orbs: "321", last_server_id: serverId });
     expect(after?.player.last_seen_at_ms).not.toBeNull();
     expect(after?.profile).toMatchObject({ bio: "Preserved" });
 
@@ -361,7 +370,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     const restored = await players.findPlayerById(id);
     expect(restored?.player).toMatchObject({
       actor_id: identity.actor_id,
-      flags: "8",
+      flags: "2",
       orbs: "321",
       last_server_id: serverId,
       last_seen_at_ms: after?.player.last_seen_at_ms,
@@ -369,41 +378,218 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     expect(restored?.profile).toMatchObject({ bio: "Preserved" });
   });
 
+  test("effective flags follow authoritative state in list and detail, preserving unmanaged bits", async () => {
+    const highBit = 1n << 62n;
+    const stored = highBit | 2n;
+    const player = await service.createPlayer({
+      mojangId: randomUUID(),
+      username: "FlagProjection",
+      chatChannel: "global",
+      flags: (highBit | 63n).toString(),
+    });
+    expect(player.flags).toBe(stored.toString());
+
+    // Legacy stale bits must be removed on read even before the next write.
+    await db
+      .updateTable("players")
+      .set({ flags: (highBit | 63n).toString() })
+      .where("id", "=", player.id)
+      .execute();
+
+    async function expectFlags(bits: bigint) {
+      const expected = (stored | bits).toString();
+      expect((await service.getPlayer(player.id)).flags).toBe(expected);
+      expect((await service.getPlayerByMojangId(player.mojangId)).flags).toBe(expected);
+      const before = queries.length;
+      const list = await service.listPlayers({ limit: 100, offset: 0, username: player.username });
+      expect(queries.length - before).toBe(1);
+      expect(list.find((row) => row.id === player.id)?.flags).toBe(expected);
+    }
+
+    await expectFlags(0n);
+
+    await db
+      .insertInto("groups")
+      .values({ key: "flagstaff", label: "Flag staff", is_staff: true })
+      .execute();
+    await db
+      .insertInto("ranks")
+      .values({ key: "flagstaff", group_key: "flagstaff", label: "Flag staff rank" })
+      .execute();
+    await players.assignments.replaceRank(player.id, "flagstaff", "flagstaff", {
+      assignedByActorId: issuerActorId,
+    });
+    await players.nicknames.assign(player.id, { nickname: "FlagAlias", coverRankKey: null });
+    const mute = await punishments.createPunishment(
+      { subjectPlayerId: player.id, type: "mute", isSilent: false },
+      issuerActorId,
+    );
+    const ban = await punishments.createPunishment(
+      { subjectPlayerId: player.id, type: "ban", isSilent: false },
+      issuerActorId,
+    );
+    const watchlist = new WatchlistPgRepository(db);
+    const watch = await watchlist.addEntry({
+      subjectActorId: player.actorId,
+      addedByActorId: issuerActorId,
+      alertOnJoin: true,
+      alertOnChat: false,
+    });
+    await expectFlags(61n);
+
+    // Read-time expiration does not depend on background maintenance.
+    await db
+      .updateTable("punishments")
+      .set({ ends_at_ms: "1" })
+      .where("id", "=", mute.id)
+      .execute();
+    await db
+      .updateTable("actor_watchlist_entries")
+      .set({ added_at_ms: "1", expires_at_ms: "2" })
+      .where("id", "=", watch.id)
+      .execute();
+    await expectFlags(21n);
+    const replacement = await watchlist.addEntry({
+      subjectActorId: player.actorId,
+      addedByActorId: issuerActorId,
+      alertOnJoin: true,
+      alertOnChat: false,
+    });
+    expect(replacement.id).not.toBe(watch.id);
+    await expectFlags(53n);
+    await watchlist.clearEntry({ subjectActorId: player.actorId, clearedByActorId: issuerActorId });
+    await expectFlags(21n);
+    await punishments.revokePunishment(ban.id, {}, issuerActorId);
+    await players.nicknames.revoke(player.id, issuerActorId);
+    await db
+      .updateTable("ranks")
+      .set({ is_active: false })
+      .where("key", "=", "flagstaff")
+      .execute();
+    await expectFlags(0n);
+
+    // Mask positions come from the catalog, including when definitions are disabled.
+    await db.updateTable("ranks").set({ is_active: true }).where("key", "=", "flagstaff").execute();
+    await db
+      .updateTable("player_flag_definitions")
+      .set({ is_active: false })
+      .where("flag_key", "=", "STAFF")
+      .execute();
+    try {
+      await expectFlags(0n);
+      await db
+        .updateTable("player_flag_definitions")
+        .set({ is_active: true, bit_position: 12 })
+        .where("flag_key", "=", "STAFF")
+        .execute();
+      // Old bit 0 is now unknown; clear it so this test observes the new catalog position.
+      await db
+        .updateTable("players")
+        .set({ flags: stored.toString() })
+        .where("id", "=", player.id)
+        .execute();
+      await expectFlags(4096n);
+    } finally {
+      await db
+        .updateTable("player_flag_definitions")
+        .set({ is_active: true, bit_position: 0 })
+        .where("flag_key", "=", "STAFF")
+        .execute();
+    }
+
+    expect(
+      (await service.updatePlayer(player.id, { flags: (highBit | 63n).toString() })).flags,
+    ).toBe((stored | 1n).toString());
+    expect(
+      (
+        await db
+          .selectFrom("players")
+          .select("flags")
+          .where("id", "=", player.id)
+          .executeTakeFirstOrThrow()
+      ).flags,
+    ).toBe(stored.toString());
+  });
+
+  test("identity provisioning serializes concurrent joins for the same Mojang ID", async () => {
+    const input = { mojangId: randomUUID(), username: "ConcurrentJoin", serverId };
+    const identities = await Promise.all(
+      Array.from({ length: 5 }, () => players.ensureMinecraftPlayerIdentity(input)),
+    );
+    expect(new Set(identities.map((identity) => identity.id)).size).toBe(1);
+    expect(new Set(identities.map((identity) => identity.actor_id)).size).toBe(1);
+  });
+
+  test("profile operations respect archival and activity patches are applied", async () => {
+    const player = await createPlayer("ProfileGuard");
+    const updated = await service.updatePlayer(player.id, {
+      lastSeenAtMs: "1234",
+      lastServerId: serverId,
+    });
+    expect(updated).toMatchObject({ lastSeenAtMs: "1234", lastServerId: serverId });
+    await service.deletePlayer(player.id);
+    expect(await players.profiles.find(player.id)).toBeNull();
+    expect(await players.profiles.update(player.id, { bio: "not active" })).toBeNull();
+    expect(await players.assignments.deleteRank(player.id, "test", "test")).toBe(
+      "player_not_found",
+    );
+  });
+
+  test("nickname conflicts on insert and update leave transactions usable", async () => {
+    const first = await createPlayer("FirstNick");
+    const second = await createPlayer("SecondNick");
+    expect(
+      await players.nicknames.assign(first.id, { nickname: "SharedAlias", coverRankKey: null }),
+    ).toMatchObject({ status: "assigned" });
+    expect(
+      await players.nicknames.assign(second.id, { nickname: "SharedAlias", coverRankKey: null }),
+    ).toEqual({ status: "nickname_conflict" });
+    expect(
+      await players.nicknames.assign(second.id, { nickname: "OtherAlias", coverRankKey: null }),
+    ).toMatchObject({ status: "assigned" });
+    expect(
+      await players.nicknames.assign(second.id, { nickname: "SharedAlias", coverRankKey: null }),
+    ).toEqual({ status: "nickname_conflict" });
+    expect((await players.nicknames.list(second.id))?.[0]?.nickname).toBe("OtherAlias");
+  });
+
   test("active player checks preserve missing and archived outcomes across assignments", async () => {
     const player = await createPlayer("AssignmentGuard");
     const rankInput = { assignedByActorId: issuerActorId };
-    expect(await players.listBadgeAssignments(player.id)).toEqual([]);
-    expect(await players.listNicknames(player.id)).toEqual([]);
-    expect(await players.replaceRankAssignment(player.id, "test", "test", rankInput)).toMatchObject(
-      { rank_key: "test" },
+    expect(await players.assignments.listBadges(player.id)).toEqual([]);
+    expect(await players.nicknames.list(player.id)).toEqual([]);
+    expect(
+      await players.assignments.replaceRank(player.id, "test", "test", rankInput),
+    ).toMatchObject({ rank_key: "test" });
+    expect(await players.assignments.deleteRank(player.id, "test", "test")).toBe("deleted");
+    expect(await players.assignments.deleteRank(player.id, "test", "test")).toBe(
+      "assignment_not_found",
     );
-    expect(await players.deleteRankAssignment(player.id, "test", "test")).toBe(true);
-    expect(await players.deleteRankAssignment(player.id, "test", "test")).toBe(false);
-    expect(await players.createBadgeAssignment(player.id, { badgeId: 1 })).toMatchObject({
+    expect(await players.assignments.assignBadge(player.id, { badgeId: 1 })).toMatchObject({
       status: "assigned",
     });
-    expect(await players.deleteBadgeAssignment(player.id, 1)).toEqual({ status: "deleted" });
+    expect(await players.assignments.deleteBadge(player.id, 1)).toEqual({ status: "deleted" });
     expect(
-      await players.assignNickname(player.id, { nickname: "GuardAlias", coverRankKey: null }),
+      await players.nicknames.assign(player.id, { nickname: "GuardAlias", coverRankKey: null }),
     ).toMatchObject({ status: "assigned" });
-    expect(await players.revokeActiveNickname(player.id, issuerActorId)).toMatchObject({
+    expect(await players.nicknames.revoke(player.id, issuerActorId)).toMatchObject({
       status: "revoked",
     });
 
     await players.deletePlayer(player.id);
     for (const id of [player.id, randomUUID()]) {
       expect(await players.updatePlayer(id, { username: "GuardBlocked" })).toBeNull();
-      expect(await players.replaceRankAssignment(id, "test", "test", rankInput)).toBeNull();
-      expect(await players.listBadgeAssignments(id)).toBeNull();
-      expect(await players.createBadgeAssignment(id, { badgeId: 1 })).toEqual({
+      expect(await players.assignments.replaceRank(id, "test", "test", rankInput)).toBeNull();
+      expect(await players.assignments.listBadges(id)).toBeNull();
+      expect(await players.assignments.assignBadge(id, { badgeId: 1 })).toEqual({
         status: "player_not_found",
       });
-      expect(await players.deleteBadgeAssignment(id, 1)).toEqual({ status: "player_not_found" });
-      expect(await players.listNicknames(id)).toBeNull();
+      expect(await players.assignments.deleteBadge(id, 1)).toEqual({ status: "player_not_found" });
+      expect(await players.nicknames.list(id)).toBeNull();
       expect(
-        await players.assignNickname(id, { nickname: "GuardBlocked", coverRankKey: null }),
+        await players.nicknames.assign(id, { nickname: "GuardBlocked", coverRankKey: null }),
       ).toEqual({ status: "player_not_found" });
-      expect(await players.revokeActiveNickname(id, issuerActorId)).toEqual({
+      expect(await players.nicknames.revoke(id, issuerActorId)).toEqual({
         status: "player_not_found",
       });
     }

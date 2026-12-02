@@ -659,6 +659,7 @@ components:
           type: "string"
         flags:
           type: "string"
+          description: "Effective bitmask: stored non-derived flags plus projected staff, nickname, punishment, and watchlist state."
         orbs:
           type: "string"
         chatChannel:
@@ -755,6 +756,7 @@ components:
           type: "string"
         flags:
           type: "string"
+          description: "Effective bitmask: stored non-derived flags plus projected staff, nickname, punishment, and watchlist state."
         orbs:
           type: "string"
         chatChannel:
@@ -5678,7 +5680,8 @@ paths:
                   pattern: "^[a-zA-Z0-9_]+$"
                 flags:
                   type: "string"
-                  pattern: "^-?\\d+$"
+                  pattern: "^\\d+$"
+                  description: "Stored flags. Derived STAFF, NICKED, MUTED, BANNED and WATCHLISTED bits are ignored on write. VANISHED remains stored."
                 orbs:
                   type: "string"
                   pattern: "^-?\\d+$"
@@ -5958,7 +5961,7 @@ paths:
       parameters:
         - schema:
             type: "string"
-            pattern: "^-?\\d+$"
+            pattern: "^\\d+$"
           required: true
           name: "value"
           in: "query"
@@ -6142,7 +6145,8 @@ paths:
                   pattern: "^[a-zA-Z0-9_]+$"
                 flags:
                   type: "string"
-                  pattern: "^-?\\d+$"
+                  pattern: "^\\d+$"
+                  description: "Stored flags. Derived bits are ignored on write."
                 orbs:
                   type: "string"
                   pattern: "^-?\\d+$"

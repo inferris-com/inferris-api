@@ -18,6 +18,17 @@ export const playerBadgeAssignmentParamsSchema = playerIdParamsSchema.extend({
   badgeId: z.coerce.number().int().positive(),
 });
 
+// PostgreSQL bigint and the catalog's bit positions 0..62 define the writable range.
+const playerFlagMaskSchema = z
+  .union([z.string(), z.number().int(), z.bigint()])
+  .transform((value) => value.toString())
+  .pipe(
+    z.string().refine((value) => /^\d+$/.test(value) && BigInt(value) <= 9223372036854775807n, {
+      message: "Flag bitmask must be a non-negative signed 64-bit integer.",
+    }),
+  )
+  .openapi({ type: "string", pattern: "^\\d+$" });
+
 const flagKeysQuerySchema = z.preprocess(
   (value) => {
     if (Array.isArray(value)) {
@@ -70,9 +81,7 @@ export const encodePlayerFlagsQuerySchema = z
 
 export const decodePlayerFlagsQuerySchema = z
   .object({
-    value: BigIntStringSchema.refine((value) => BigInt(value) >= 0n, {
-      message: "Flag bitmask value must be non-negative.",
-    }),
+    value: playerFlagMaskSchema,
     includeInactive: includeInactiveQuerySchema,
   })
   .strict();
@@ -86,7 +95,11 @@ export const createPlayerBodySchema = z
     username: UsernameSchema,
 
     // DB has no default for flags, so we should intentionally supply it.
-    flags: BigIntStringSchema.default("0"),
+    flags: playerFlagMaskSchema
+      .describe(
+        "Stored flags. Derived STAFF, NICKED, MUTED, BANNED and WATCHLISTED bits are ignored on write. VANISHED remains stored.",
+      )
+      .default("0"),
 
     orbs: BigIntStringSchema.optional(),
 
@@ -98,7 +111,9 @@ export const updatePlayerBodySchema = z
   .object({
     username: UsernameSchema.optional(),
 
-    flags: BigIntStringSchema.optional(),
+    flags: playerFlagMaskSchema
+      .describe("Stored flags. Derived bits are ignored on write.")
+      .optional(),
 
     orbs: BigIntStringSchema.optional(),
 
@@ -122,10 +137,16 @@ export const updatePlayerProfileBodySchema = z
     preferences: z.array(z.string()).optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, {
-    message: "At least one field must be provided.",
-  })
-  .refine((body) => Object.keys(body.preferences ?? {}).length === 0, {
+  .refine(
+    (body) =>
+      [body.bio, body.pronouns, body.featured_badge_id, body.locale].some(
+        (value) => value !== undefined,
+      ),
+    {
+      message: "At least one implemented profile field must be provided.",
+    },
+  )
+  .refine((body) => (body.preferences?.length ?? 0) === 0, {
     message: "Player preferences are not implemented yet.",
   });
 
@@ -172,8 +193,5 @@ export type CreatePlayerBody = z.infer<typeof createPlayerBodySchema>;
 export type CreatePlayerBadgeAssignmentBody = z.infer<typeof createPlayerBadgeAssignmentBodySchema>;
 export type AssignPlayerNicknameBody = z.infer<typeof assignPlayerNicknameBodySchema>;
 export type ReplaceRankAssignmentBody = z.infer<typeof replacePlayerRankAssignmentBodySchema>;
-export type ReplaceRankAssignmentInput = ReplaceRankAssignmentBody & {
-  assignedByActorId: string | null;
-};
 export type UpdatePlayerBody = z.infer<typeof updatePlayerBodySchema>;
 export type UpdateProfileBody = z.infer<typeof updatePlayerProfileBodySchema>;

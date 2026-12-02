@@ -33,7 +33,11 @@ export const playerSummaryResponseSchema = z
     mojangId: z.string().uuid(),
     actorId: z.string().uuid(),
     username: z.string(),
-    flags: z.string(),
+    flags: z
+      .string()
+      .describe(
+        "Effective bitmask: stored non-derived flags plus projected staff, nickname, punishment, and watchlist state.",
+      ),
     orbs: z.string(),
     chatChannel: z.string(),
   })
@@ -76,7 +80,11 @@ export const playerResponseSchema = z
     actorId: z.string().uuid(),
 
     username: z.string(),
-    flags: z.string(),
+    flags: z
+      .string()
+      .describe(
+        "Effective bitmask: stored non-derived flags plus projected staff, nickname, punishment, and watchlist state.",
+      ),
     orbs: z.string(),
     chatChannel: z.string(),
 

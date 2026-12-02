@@ -1,55 +1,7 @@
-import { type RequestHandler, Router } from "express";
-import type { ParamsDictionary } from "express-serve-static-core";
+import { Router, type Request } from "express";
 
-import { validateRequest } from "@/middleware/validation.js";
-import type { ApiListSuccess, ApiSuccess } from "@/shared/http/api-response.types.js";
-import type {
-  PlayerBadgeAssignmentResponse,
-  PlayerFlagBitmaskResponse,
-  PlayerFlagDefinitionResponse,
-  PlayerNicknameResponse,
-  PlayerProfileResponse,
-  PlayerRankAssignmentResponse,
-  PlayerResponse,
-  PlayerSearchResultResponse,
-  PlayerSummaryResponse,
-} from "@/module/player/player.response.types.js";
-import type { PlayerService } from "@/module/player/player.service.js";
-import {
-  type CreatePlayerBody,
-  type CreatePlayerBadgeAssignmentBody,
-  type AssignPlayerNicknameBody,
-  type DecodePlayerFlagsQuery,
-  type EncodePlayerFlagsQuery,
-  type ListPlayersQuery,
-  type ListPlayerFlagDefinitionsQuery,
-  type PlayerBadgeAssignmentParams,
-  type PlayerIdParams,
-  type PlayerMojangIdParams,
-  type PlayerRankAssignmentParams,
-  createPlayerBadgeAssignmentBodySchema,
-  assignPlayerNicknameBodySchema,
-  decodePlayerFlagsQuerySchema,
-  encodePlayerFlagsQuerySchema,
-  listPlayerFlagDefinitionsQuerySchema,
-  replacePlayerRankAssignmentBodySchema,
-  type ReplaceRankAssignmentBody,
-  type SearchPlayersQuery,
-  searchPlayersQuerySchema,
-  type UpdatePlayerBody,
-  updatePlayerProfileBodySchema,
-  type UpdateProfileBody,
-} from "@/module/player/player.schemas.js";
-import {
-  createPlayerBodySchema,
-  deletePlayerQuerySchema,
-  listPlayersQuerySchema,
-  playerBadgeAssignmentParamsSchema,
-  playerIdParamsSchema,
-  playerMojangIdParamsSchema,
-  playerRankAssignmentParamsSchema,
-  updatePlayerBodySchema,
-} from "@/module/player/player.schemas.js";
+import { ForbiddenError, ValidationError } from "@/error/app-error.js";
+import { validatedRoute } from "@/middleware/validation.js";
 import {
   auditMutation,
   authorize,
@@ -57,11 +9,57 @@ import {
   requireActor,
 } from "@/module/auth/auth.middleware.js";
 import type { AuthRepository } from "@/module/auth/auth.repository.js";
-import { ForbiddenError } from "@/error/app-error.js";
+import type { ApiListSuccess } from "@/shared/http/api-response.types.js";
+import {
+  assignPlayerNicknameBodySchema,
+  createPlayerBadgeAssignmentBodySchema,
+  createPlayerBodySchema,
+  decodePlayerFlagsQuerySchema,
+  deletePlayerQuerySchema,
+  encodePlayerFlagsQuerySchema,
+  listPlayerFlagDefinitionsQuerySchema,
+  listPlayersQuerySchema,
+  playerBadgeAssignmentParamsSchema,
+  playerIdParamsSchema,
+  playerMojangIdParamsSchema,
+  playerRankAssignmentParamsSchema,
+  replacePlayerRankAssignmentBodySchema,
+  searchPlayersQuerySchema,
+  updatePlayerBodySchema,
+  updatePlayerProfileBodySchema,
+} from "./player.schemas.js";
+import type { PlayerService } from "./player.service.js";
+
+function listBody<T>(data: T[]): ApiListSuccess<T> {
+  return { data, meta: { count: data.length } };
+}
+
+function canSearchSensitivePlayers(auth: Request["auth"]): boolean {
+  const role = auth?.privileged?.role;
+  const key = auth?.apiKey;
+  return (
+    auth?.argus?.role === "admin" ||
+    role === "administrator" ||
+    role === "superadmin" ||
+    key?.isSuperKey === true ||
+    key?.scopes.includes("*") === true ||
+    key?.scopes.includes("players:bypass-sensitive-fields") === true
+  );
+}
+
+function requiredActorId(req: Request): string {
+  const actorId = getRequestActorId(req);
+  if (!actorId) {
+    throw new ValidationError({
+      code: "ACTOR_REQUIRED",
+      message: "This endpoint requires an actor-bearing credential.",
+    });
+  }
+  return actorId;
+}
 
 export function createPlayerRouter(service: PlayerService, authRepository: AuthRepository): Router {
   const router = Router();
-
   const readPlayers = authorize(authRepository, {
     apiScopes: ["players:read"],
     argusRole: "moderator",
@@ -70,383 +68,215 @@ export function createPlayerRouter(service: PlayerService, authRepository: AuthR
     apiScopes: ["players:write"],
     argusRole: "admin",
   });
-  const managePlayerStaffState = authorize(authRepository, {
-    apiScopes: ["players:write"],
-    argusRole: "admin",
-    privilegedRole: "administrator",
-  });
   const administerPlayers = authorize(authRepository, {
     apiScopes: ["players:write"],
     argusRole: "admin",
     privilegedRole: "administrator",
   });
-  const listPlayers: RequestHandler = async (req, res) => {
-    const players = await service.listPlayers(req.query as unknown as ListPlayersQuery);
-    const body: ApiListSuccess<PlayerSummaryResponse> = {
-      data: players,
-      meta: { count: players.length },
-    };
-
-    res.json(body);
-  };
-
-  const searchPlayers: RequestHandler = async (req, res) => {
-    const players = await service.searchPlayers(req.query as unknown as SearchPlayersQuery);
-    const body: ApiListSuccess<PlayerSearchResultResponse> = {
-      data: players,
-      meta: { count: players.length },
-    };
-
-    res.json(body);
-  };
-
-  const requireSensitivePlayerSearchAccess: RequestHandler = (req, _res, next) => {
-    const query = req.query as unknown as SearchPlayersQuery;
-
-    if (!query.sensitive) {
-      next();
-      return;
-    }
-
-    const apiKey = req.auth?.apiKey;
-    const privilegedRole = req.auth?.privileged?.role;
-    const hasAccess =
-      req.auth?.argus?.role === "admin" ||
-      privilegedRole === "administrator" ||
-      privilegedRole === "superadmin" ||
-      apiKey?.isSuperKey === true ||
-      apiKey?.scopes.includes("*") === true ||
-      apiKey?.scopes.includes("players:bypass-sensitive-fields") === true;
-
-    if (!hasAccess) {
-      next(
-        new ForbiddenError({
-          code: "FORBIDDEN",
-          message: "Sensitive player search requires elevated read access.",
-        }),
-      );
-      return;
-    }
-
-    next();
-  };
-
-  const listFlagDefinitions: RequestHandler = async (req, res) => {
-    const flags = await service.listFlagDefinitions(
-      req.query as unknown as ListPlayerFlagDefinitionsQuery,
-    );
-    const body: ApiListSuccess<PlayerFlagDefinitionResponse> = {
-      data: flags,
-      meta: { count: flags.length },
-    };
-
-    res.json(body);
-  };
-
-  const encodeFlags: RequestHandler = async (req, res) => {
-    const result = await service.encodeFlags(req.query as unknown as EncodePlayerFlagsQuery);
-    const body: ApiSuccess<PlayerFlagBitmaskResponse> = { data: result };
-
-    res.json(body);
-  };
-
-  const decodeFlags: RequestHandler = async (req, res) => {
-    const result = await service.decodeFlags(req.query as unknown as DecodePlayerFlagsQuery);
-    const body: ApiSuccess<PlayerFlagBitmaskResponse> = { data: result };
-
-    res.json(body);
-  };
-
-  const getPlayer: RequestHandler<PlayerIdParams> = async (req, res) => {
-    const player = await service.getPlayer(req.params.playerId);
-    const body: ApiSuccess<PlayerResponse> = { data: player };
-    res.json(body);
-  };
-
-  const getPlayerByMojangId: RequestHandler<PlayerMojangIdParams> = async (req, res) => {
-    const player = await service.getPlayerByMojangId(req.params.mojangId);
-    const body: ApiSuccess<PlayerResponse> = { data: player };
-    res.json(body);
-  };
-
-  const getProfile: RequestHandler<PlayerIdParams> = async (req, res) => {
-    const player = await service.getProfile(req.params.playerId);
-    const body: ApiSuccess<PlayerProfileResponse> = { data: player };
-    res.json(body);
-  };
-
-  const listBadgeAssignments: RequestHandler<PlayerIdParams> = async (req, res) => {
-    const badges = await service.listBadgeAssignments(req.params.playerId);
-    const body: ApiListSuccess<PlayerBadgeAssignmentResponse> = {
-      data: badges,
-      meta: { count: badges.length },
-    };
-
-    res.json(body);
-  };
-
-  const listNicknames: RequestHandler<PlayerIdParams> = async (req, res) => {
-    const nicknames = await service.listNicknames(req.params.playerId);
-    const body: ApiListSuccess<PlayerNicknameResponse> = {
-      data: nicknames,
-      meta: { count: nicknames.length },
-    };
-
-    res.json(body);
-  };
-
-  const createPlayer: RequestHandler<ParamsDictionary, unknown, CreatePlayerBody> = async (
-    req,
-    res,
-  ) => {
-    const player = await service.createPlayer(req.body);
-    const body: ApiSuccess<PlayerResponse> = { data: player };
-
-    res.status(201).json(body);
-  };
-
-  const createBadgeAssignment: RequestHandler<
-    PlayerIdParams,
-    unknown,
-    CreatePlayerBadgeAssignmentBody
-  > = async (req, res) => {
-    const badge = await service.createBadgeAssignment(req.params.playerId, req.body);
-    const body: ApiSuccess<PlayerBadgeAssignmentResponse> = { data: badge };
-
-    res.status(201).json(body);
-  };
-
-  const assignNickname: RequestHandler<PlayerIdParams, unknown, AssignPlayerNicknameBody> = async (
-    req,
-    res,
-  ) => {
-    const nickname = await service.assignNickname(req.params.playerId, req.body);
-    const body: ApiSuccess<PlayerNicknameResponse> = { data: nickname };
-
-    res.status(201).json(body);
-  };
-
-  const updatePlayer: RequestHandler<PlayerIdParams, unknown, UpdatePlayerBody> = async (
-    req,
-    res,
-  ) => {
-    const player = await service.updatePlayer(req.params.playerId, req.body);
-    const body: ApiSuccess<PlayerResponse> = { data: player };
-    res.json(body);
-  };
-
-  const updateRankAssignment: RequestHandler<
-    PlayerRankAssignmentParams,
-    unknown,
-    ReplaceRankAssignmentBody
-  > = async (req, res) => {
-    const assignment = await service.updateRankAssignment(
-      req.params.playerId,
-      req.params.groupKey,
-      req.params.rankKey,
-      {
-        ...req.body,
-        assignedByActorId: getRequestActorId(req),
-      },
-    );
-    const body: ApiSuccess<PlayerRankAssignmentResponse> = { data: assignment };
-    res.json(body);
-  };
-
-  const updateProfile: RequestHandler<PlayerIdParams, unknown, UpdateProfileBody> = async (
-    req,
-    res,
-  ) => {
-    const player = await service.updateProfile(req.params.playerId, req.body);
-    const body: ApiSuccess<PlayerProfileResponse> = { data: player };
-    res.json(body);
-  };
-
-  const deletePlayer: RequestHandler<PlayerIdParams> = async (req, res) => {
-    await service.deletePlayer(req.params.playerId);
-    res.status(204).send();
-  };
-
-  const deleteRankAssignment: RequestHandler<PlayerRankAssignmentParams> = async (req, res) => {
-    await service.deleteRankAssignment(
-      req.params.playerId,
-      req.params.groupKey,
-      req.params.rankKey,
-    );
-
-    res.status(204).send();
-  };
-
-  const deleteBadgeAssignment: RequestHandler = async (req, res) => {
-    const params = req.params as unknown as PlayerBadgeAssignmentParams;
-
-    await service.deleteBadgeAssignment(params.playerId, params.badgeId);
-
-    res.status(204).send();
-  };
-
-  const revokeActiveNickname: RequestHandler<PlayerIdParams> = async (req, res) => {
-    const nickname = await service.revokeActiveNickname(
-      req.params.playerId,
-      getRequestActorId(req) ?? "",
-    );
-    const body: ApiSuccess<PlayerNicknameResponse> = { data: nickname };
-
-    res.json(body);
-  };
 
   router.get(
     "/",
     readPlayers,
-    validateRequest({ query: listPlayersQuerySchema }) as unknown as RequestHandler,
-    listPlayers,
+    ...validatedRoute({ query: listPlayersQuerySchema }, async (req, res) => {
+      res.json(listBody(await service.listPlayers(req.query)));
+    }),
   );
   router.get(
     "/search",
     readPlayers,
-    validateRequest({ query: searchPlayersQuerySchema }) as unknown as RequestHandler,
-    requireSensitivePlayerSearchAccess,
-    searchPlayers,
+    ...validatedRoute({ query: searchPlayersQuerySchema }, async (req, res) => {
+      if (req.query.sensitive && !canSearchSensitivePlayers(req.auth)) {
+        throw new ForbiddenError({
+          code: "FORBIDDEN",
+          message: "Sensitive player search requires elevated read access.",
+        });
+      }
+      res.json(listBody(await service.searchPlayers(req.query)));
+    }),
   );
   router.get(
     "/flags",
     readPlayers,
-    validateRequest({ query: listPlayerFlagDefinitionsQuerySchema }) as unknown as RequestHandler,
-    listFlagDefinitions,
+    ...validatedRoute({ query: listPlayerFlagDefinitionsQuerySchema }, async (req, res) => {
+      res.json(listBody(await service.listFlagDefinitions(req.query)));
+    }),
   );
   router.get(
     "/flags/encode",
     readPlayers,
-    validateRequest({ query: encodePlayerFlagsQuerySchema }) as unknown as RequestHandler,
-    encodeFlags,
+    ...validatedRoute({ query: encodePlayerFlagsQuerySchema }, async (req, res) => {
+      res.json({ data: await service.encodeFlags(req.query) });
+    }),
   );
   router.get(
     "/flags/decode",
     readPlayers,
-    validateRequest({ query: decodePlayerFlagsQuerySchema }) as unknown as RequestHandler,
-    decodeFlags,
+    ...validatedRoute({ query: decodePlayerFlagsQuerySchema }, async (req, res) => {
+      res.json({ data: await service.decodeFlags(req.query) });
+    }),
   );
   router.get(
     "/by-mojang/:mojangId",
     readPlayers,
-    validateRequest({ params: playerMojangIdParamsSchema }),
-    getPlayerByMojangId,
+    ...validatedRoute({ params: playerMojangIdParamsSchema }, async (req, res) => {
+      res.json({ data: await service.getPlayerByMojangId(req.params.mojangId) });
+    }),
   );
   router.get(
     "/:playerId",
     readPlayers,
-    validateRequest({ params: playerIdParamsSchema }),
-    getPlayer,
+    ...validatedRoute({ params: playerIdParamsSchema }, async (req, res) => {
+      res.json({ data: await service.getPlayer(req.params.playerId) });
+    }),
   );
   router.get(
     "/:playerId/profile",
     readPlayers,
-    validateRequest({ params: playerIdParamsSchema }),
-    getProfile,
+    ...validatedRoute({ params: playerIdParamsSchema }, async (req, res) => {
+      res.json({ data: await service.getProfile(req.params.playerId) });
+    }),
   );
   router.get(
     "/:playerId/badges",
     readPlayers,
-    validateRequest({ params: playerIdParamsSchema }),
-    listBadgeAssignments,
+    ...validatedRoute({ params: playerIdParamsSchema }, async (req, res) => {
+      res.json(listBody(await service.listBadgeAssignments(req.params.playerId)));
+    }),
   );
   router.get(
     "/:playerId/nicknames",
     readPlayers,
-    validateRequest({ params: playerIdParamsSchema }),
-    listNicknames,
+    ...validatedRoute({ params: playerIdParamsSchema }, async (req, res) => {
+      res.json(listBody(await service.listNicknames(req.params.playerId)));
+    }),
   );
+
   router.post(
     "/",
     writePlayers,
     auditMutation(authRepository, "players.create"),
-    validateRequest({ body: createPlayerBodySchema }),
-    createPlayer,
+    ...validatedRoute({ body: createPlayerBodySchema }, async (req, res) => {
+      res.status(201).json({ data: await service.createPlayer(req.body) });
+    }),
   );
   router.post(
     "/:playerId/badges",
-    managePlayerStaffState,
+    administerPlayers,
     auditMutation(authRepository, "players.badges.create"),
-    validateRequest({
-      params: playerIdParamsSchema,
-      body: createPlayerBadgeAssignmentBodySchema,
-    }),
-    createBadgeAssignment,
+    ...validatedRoute(
+      { params: playerIdParamsSchema, body: createPlayerBadgeAssignmentBodySchema },
+      async (req, res) => {
+        res
+          .status(201)
+          .json({ data: await service.createBadgeAssignment(req.params.playerId, req.body) });
+      },
+    ),
   );
   router.post(
     "/:playerId/nicknames",
-    managePlayerStaffState,
+    administerPlayers,
     requireActor(),
     auditMutation(authRepository, "players.nicknames.create"),
-    validateRequest({
-      params: playerIdParamsSchema,
-      body: assignPlayerNicknameBodySchema,
-    }),
-    assignNickname,
+    ...validatedRoute(
+      { params: playerIdParamsSchema, body: assignPlayerNicknameBodySchema },
+      async (req, res) => {
+        res.status(201).json({
+          data: await service.assignNickname(req.params.playerId, {
+            ...req.body,
+            coverRankKey: req.body.coverRankKey ?? null,
+          }),
+        });
+      },
+    ),
   );
   router.put(
     "/:playerId/ranks/:groupKey/:rankKey",
-    managePlayerStaffState,
+    administerPlayers,
     requireActor(),
     auditMutation(authRepository, "players.ranks.replace"),
-    validateRequest({
-      params: playerRankAssignmentParamsSchema,
-      body: replacePlayerRankAssignmentBodySchema,
-    }),
-    updateRankAssignment,
+    ...validatedRoute(
+      { params: playerRankAssignmentParamsSchema, body: replacePlayerRankAssignmentBodySchema },
+      async (req, res) => {
+        const { playerId, groupKey, rankKey } = req.params;
+        res.json({
+          data: await service.updateRankAssignment(playerId, groupKey, rankKey, {
+            ...req.body,
+            assignedByActorId: requiredActorId(req),
+          }),
+        });
+      },
+    ),
   );
   router.patch(
     "/:playerId",
     writePlayers,
     auditMutation(authRepository, "players.update"),
-    validateRequest({
-      params: playerIdParamsSchema,
-      body: updatePlayerBodySchema,
-    }),
-    updatePlayer,
+    ...validatedRoute(
+      { params: playerIdParamsSchema, body: updatePlayerBodySchema },
+      async (req, res) => {
+        res.json({ data: await service.updatePlayer(req.params.playerId, req.body) });
+      },
+    ),
   );
   router.patch(
     "/:playerId/profile",
     writePlayers,
     auditMutation(authRepository, "players.profile.update"),
-    validateRequest({
-      params: playerIdParamsSchema,
-      body: updatePlayerProfileBodySchema,
-    }),
-    updateProfile,
+    ...validatedRoute(
+      { params: playerIdParamsSchema, body: updatePlayerProfileBodySchema },
+      async (req, res) => {
+        res.json({
+          data: await service.updateProfile(req.params.playerId, {
+            bio: req.body.bio,
+            pronouns: req.body.pronouns,
+            featuredBadgeId: req.body.featured_badge_id,
+            locale: req.body.locale,
+          }),
+        });
+      },
+    ),
   );
   router.delete(
     "/:playerId",
     administerPlayers,
     auditMutation(authRepository, "players.delete"),
-    validateRequest({
-      params: playerIdParamsSchema,
-      query: deletePlayerQuerySchema,
-    }) as unknown as RequestHandler,
-    deletePlayer,
+    ...validatedRoute(
+      { params: playerIdParamsSchema, query: deletePlayerQuerySchema },
+      async (req, res) => {
+        await service.deletePlayer(req.params.playerId);
+        res.status(204).send();
+      },
+    ),
   );
   router.delete(
     "/:playerId/ranks/:groupKey/:rankKey",
-    managePlayerStaffState,
+    administerPlayers,
     auditMutation(authRepository, "players.ranks.delete"),
-    validateRequest({ params: playerRankAssignmentParamsSchema }),
-    deleteRankAssignment,
+    ...validatedRoute({ params: playerRankAssignmentParamsSchema }, async (req, res) => {
+      const { playerId, groupKey, rankKey } = req.params;
+      await service.deleteRankAssignment(playerId, groupKey, rankKey);
+      res.status(204).send();
+    }),
   );
   router.delete(
     "/:playerId/badges/:badgeId",
-    managePlayerStaffState,
+    administerPlayers,
     auditMutation(authRepository, "players.badges.delete"),
-    validateRequest({ params: playerBadgeAssignmentParamsSchema }) as unknown as RequestHandler,
-    deleteBadgeAssignment,
+    ...validatedRoute({ params: playerBadgeAssignmentParamsSchema }, async (req, res) => {
+      await service.deleteBadgeAssignment(req.params.playerId, req.params.badgeId);
+      res.status(204).send();
+    }),
   );
   router.delete(
     "/:playerId/nicknames/active",
-    managePlayerStaffState,
+    administerPlayers,
     requireActor(),
     auditMutation(authRepository, "players.nicknames.revoke"),
-    validateRequest({ params: playerIdParamsSchema }),
-    revokeActiveNickname,
+    ...validatedRoute({ params: playerIdParamsSchema }, async (req, res) => {
+      res.json({
+        data: await service.revokeActiveNickname(req.params.playerId, requiredActorId(req)),
+      });
+    }),
   );
-
   return router;
 }
