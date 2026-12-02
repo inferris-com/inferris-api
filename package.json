@@ -1,7 +1,7 @@
 {
-  "name": "ts-template",
+  "name": "inferris-api",
   "version": "1.0.0",
-  "description": "",
+  "description": "Modular REST API for cross-platform identity, access control, server management, and telemetry.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
