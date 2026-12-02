@@ -16,7 +16,7 @@ import { createModCaseRouter } from "@/module/mod-case/mod-case.route.js";
 import { createPermissionRouter } from "@/module/permission/permission.route.js";
 import { createPlayerSessionRouter } from "@/module/player-session/player-session.route.js";
 import { createPlayerRouter } from "@/module/player/http/player.route.js";
-import { createPunishmentRouter } from "@/module/punishment/punishment.route.js";
+import { createPunishmentRouter } from "@/module/punishment/http/punishment.route.js";
 import { createRankRouter } from "@/module/rank/rank.route.js";
 import { createReportRouter } from "@/module/report/report.route.js";
 import { createServerInstanceRouter } from "@/module/server-instance/server-instance.route.js";

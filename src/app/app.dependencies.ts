@@ -42,7 +42,7 @@ import { PlayerPgRepository } from "@/module/player/persistence/player.pg-reposi
 import { PlayerService } from "@/module/player/player.service.js";
 import { GroupPgRepository } from "@/module/group/group.pg-repository.js";
 import { GroupService } from "@/module/group/group.service.js";
-import { PunishmentPgRepository } from "@/module/punishment/punishment.pg-repository.js";
+import { PunishmentPgRepository } from "@/module/punishment/persistence/punishment.pg-repository.js";
 import { PunishmentPublisher } from "@/module/punishment/punishment.publisher.js";
 import { PunishmentService } from "@/module/punishment/punishment.service.js";
 import { RankPgRepository } from "@/module/rank/rank.pg-repository.js";

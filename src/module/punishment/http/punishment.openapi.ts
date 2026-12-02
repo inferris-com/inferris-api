@@ -10,14 +10,14 @@ import {
 import {
   punishmentListItemResponseSchema,
   punishmentResponseSchema,
-} from "@/module/punishment/punishment.response-types.js";
+} from "../punishment.response-types.js";
 import {
   createPunishmentBodySchema,
   listPunishmentsQuerySchema,
   punishmentCodeParamsSchema,
   punishmentIdParamsSchema,
   revokePunishmentBodySchema,
-} from "@/module/punishment/punishment.schemas.js";
+} from "./punishment.schemas.js";
 
 export function registerPunishmentOpenApi(registry: OpenAPIRegistry) {
   registry.registerPath({

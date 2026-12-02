@@ -40,3 +40,13 @@ export type PunishmentResponse = z.infer<typeof punishmentResponseSchema> & {
   type: Punishment;
   liftedCause: PunishmentLiftedCause | null;
 };
+
+export type PunishmentListResponse = {
+  data: PunishmentListItemResponse[];
+  meta: {
+    count: number;
+    total: number;
+    limit: number;
+    offset: number;
+  };
+};

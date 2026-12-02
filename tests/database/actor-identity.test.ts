@@ -13,8 +13,8 @@ import { ReportPgRepository } from "@/module/report/report.pg-repository.js";
 import { PlayerPgRepository } from "@/module/player/persistence/player.pg-repository.js";
 import { PlayerService } from "@/module/player/player.service.js";
 import { WatchlistPgRepository } from "@/module/watchlist/watchlist.pg-repository.js";
-import { PunishmentPgRepository } from "@/module/punishment/punishment.pg-repository.js";
-import type { PunishmentPublisher } from "@/module/punishment/punishment.publisher.js";
+import { PunishmentPgRepository } from "@/module/punishment/persistence/punishment.pg-repository.js";
+import type { PunishmentEventPublisher } from "@/module/punishment/punishment.publisher.js";
 import { PunishmentService } from "@/module/punishment/punishment.service.js";
 
 // Explicit opt-in. All fixtures live in a disposable schema; no existing actors,
@@ -87,8 +87,8 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     service = new PlayerService(players);
     actors = new ActorPgRepository(db);
     punishments = new PunishmentService(new PunishmentPgRepository(db), {
-      publish: jest.fn<PunishmentPublisher["publish"]>().mockResolvedValue(undefined),
-    } as unknown as PunishmentPublisher);
+      publish: jest.fn<PunishmentEventPublisher["publish"]>().mockResolvedValue(undefined),
+    });
   }, 30_000);
 
   afterAll(async () => {

@@ -1,35 +1,25 @@
-import { type Kysely, sql, type Selectable } from "kysely";
+import { type Kysely, sql } from "kysely";
 
-import type { DB, Punishment, Punishments } from "@/db/types.js";
+import type { DB } from "@/db/types.js";
 import type { PaginatedResult } from "@/shared/pagination.schemas.js";
+import { PgErrorCode, isPgErrorCode } from "@/shared/db/pg-error.utils.js";
 import { loadActorSummaries } from "@/module/actor/actor-summary.js";
-import type { ActorSummaryResponse } from "@/module/actor/actor.response.types.js";
 import type {
-  CreatePunishmentBody,
-  ListPunishmentsQuery,
-} from "@/module/punishment/punishment.schemas.js";
+  InsertPunishmentInput,
+  ListPunishmentsInput,
+  PunishmentSubjectInput,
+  PunishmentType,
+  RevokePunishmentRecordInput,
+} from "../punishment.operations.js";
+import type { PunishmentListRecord, PunishmentRecord } from "../punishment.records.js";
+import type { CreatePunishmentResult, PunishmentRepository } from "../punishment.repository.js";
 
-export type CreatePunishmentInput = CreatePunishmentBody & {
-  code: string;
-  subjectActorId: string;
-  issuerActorId: string;
-};
-
-export type RevokePunishmentInput = {
-  punishmentId: string;
-  liftedByActorId: string;
-  reason: string | null;
-};
-
-export type PunishmentListRow = Selectable<Punishments> & {
-  subjectActor?: ActorSummaryResponse | null;
-  issuerActor?: ActorSummaryResponse | null;
-};
-
-export class PunishmentPgRepository {
+export class PunishmentPgRepository implements PunishmentRepository {
   constructor(private readonly db: Kysely<DB>) {}
 
-  async listPunishments(query: ListPunishmentsQuery): Promise<PaginatedResult<PunishmentListRow>> {
+  async listPunishments(
+    query: ListPunishmentsInput,
+  ): Promise<PaginatedResult<PunishmentListRecord>> {
     const rowsQuery = this.db
       .selectFrom("punishments")
       .$if(query.subjectActorId !== undefined, (qb) =>
@@ -126,7 +116,7 @@ export class PunishmentPgRepository {
     };
   }
 
-  async findPunishmentById(id: string): Promise<Selectable<Punishments> | null> {
+  async findPunishmentById(id: string): Promise<PunishmentRecord | null> {
     return (
       (await this.db
         .selectFrom("punishments")
@@ -136,7 +126,7 @@ export class PunishmentPgRepository {
     );
   }
 
-  async findPunishmentByCode(code: string): Promise<Selectable<Punishments> | null> {
+  async findPunishmentByCode(code: string): Promise<PunishmentRecord | null> {
     return (
       (await this.db
         .selectFrom("punishments")
@@ -146,9 +136,7 @@ export class PunishmentPgRepository {
     );
   }
 
-  async findSubjectActorId(
-    input: Pick<CreatePunishmentBody, "subjectPlayerId" | "subjectActorId">,
-  ): Promise<string | null> {
+  async findSubjectActorId(input: PunishmentSubjectInput): Promise<string | null> {
     const subjectId = input.subjectPlayerId ?? input.subjectActorId;
     if (!subjectId) return null;
 
@@ -163,26 +151,38 @@ export class PunishmentPgRepository {
     return row?.actor_id ?? null;
   }
 
-  async createPunishment(input: CreatePunishmentInput): Promise<Selectable<Punishments>> {
-    return this.db
-      .insertInto("punishments")
-      .values({
-        code: input.code,
-        subject_actor_id: input.subjectActorId,
-        issuer_actor_id: input.issuerActorId,
-        server_origin_id: input.serverOriginId ?? null,
-        type: input.type,
-        reason: input.reason ?? null,
-        note: input.note ?? null,
-        is_silent: input.isSilent,
-        is_active: isActivePunishmentType(input.type),
-        ends_at_ms: input.endsAtMs ?? null,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+  async createPunishment(input: InsertPunishmentInput): Promise<CreatePunishmentResult> {
+    try {
+      const punishment = await this.db
+        .insertInto("punishments")
+        .values({
+          code: input.code,
+          subject_actor_id: input.subjectActorId,
+          issuer_actor_id: input.issuerActorId,
+          server_origin_id: input.serverOriginId ?? null,
+          type: input.type,
+          reason: input.reason ?? null,
+          note: input.note ?? null,
+          is_silent: input.isSilent,
+          is_active: isActivePunishmentType(input.type),
+          ends_at_ms: input.endsAtMs ?? null,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      return { status: "created", punishment };
+    } catch (error) {
+      // Only portable-code collisions are retryable; other database errors propagate.
+      if (
+        isPgErrorCode(error, PgErrorCode.UniqueViolation) &&
+        error.constraint === "uq_punishments_code"
+      ) {
+        return { status: "code_conflict" };
+      }
+      throw error;
+    }
   }
 
-  async revokePunishment(input: RevokePunishmentInput): Promise<Selectable<Punishments> | null> {
+  async revokePunishment(input: RevokePunishmentRecordInput): Promise<PunishmentRecord | null> {
     return (
       (await this.db
         .updateTable("punishments")
@@ -203,9 +203,9 @@ export class PunishmentPgRepository {
 
   async expirePunishments(
     subjectActorId?: string,
-    type?: Punishment,
+    type?: PunishmentType,
     punishmentId?: string,
-  ): Promise<Selectable<Punishments>[]> {
+  ): Promise<PunishmentRecord[]> {
     return this.db
       .updateTable("punishments")
       .set({
@@ -230,7 +230,7 @@ export class PunishmentPgRepository {
   async findActivePunishment(
     subjectActorId: string,
     type: "ban" | "mute",
-  ): Promise<Selectable<Punishments> | null> {
+  ): Promise<PunishmentRecord | null> {
     return (
       (await this.db
         .selectFrom("punishments")
@@ -257,6 +257,6 @@ export class PunishmentPgRepository {
   }
 }
 
-function isActivePunishmentType(type: Punishment): boolean {
+function isActivePunishmentType(type: PunishmentType): boolean {
   return type === "ban" || type === "mute";
 }

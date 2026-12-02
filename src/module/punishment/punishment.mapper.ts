@@ -1,10 +1,8 @@
-import type { Selectable } from "kysely";
-
-import type { Punishments } from "@/db/types.js";
+import type { PunishmentRecord } from "./punishment.records.js";
 import { int8ToString, int8ToStringOrNull } from "@/shared/db/int8.js";
-import type { PunishmentResponse } from "@/module/punishment/punishment.response-types.js";
+import type { PunishmentResponse } from "./punishment.response-types.js";
 
-export function toPunishmentResponse(row: Selectable<Punishments>): PunishmentResponse {
+export function toPunishmentResponse(row: PunishmentRecord): PunishmentResponse {
   const isEffectivelyActive = isPunishmentEffectivelyActive(row);
   const isEffectivelyExpired = isPunishmentEffectivelyExpired(row);
 
@@ -29,7 +27,7 @@ export function toPunishmentResponse(row: Selectable<Punishments>): PunishmentRe
   };
 }
 
-function isPunishmentEffectivelyActive(row: Selectable<Punishments>): boolean {
+function isPunishmentEffectivelyActive(row: PunishmentRecord): boolean {
   return (
     row.is_active &&
     (row.type === "ban" || row.type === "mute") &&
@@ -38,7 +36,7 @@ function isPunishmentEffectivelyActive(row: Selectable<Punishments>): boolean {
   );
 }
 
-function isPunishmentEffectivelyExpired(row: Selectable<Punishments>): boolean {
+function isPunishmentEffectivelyExpired(row: PunishmentRecord): boolean {
   return (
     row.is_active &&
     (row.type === "ban" || row.type === "mute") &&

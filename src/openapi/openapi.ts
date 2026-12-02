@@ -16,7 +16,7 @@ import { registerModCaseOpenApi } from "@/module/mod-case/mod-case.openapi.js";
 import { registerPermissionOpenApi } from "@/module/permission/permission.openapi.js";
 import { registerPlayerSessionOpenApi } from "@/module/player-session/player-session.openapi.js";
 import { registerPlayerOpenApi } from "@/module/player/http/player.openapi.js";
-import { registerPunishmentOpenApi } from "@/module/punishment/punishment.openapi.js";
+import { registerPunishmentOpenApi } from "@/module/punishment/http/punishment.openapi.js";
 import { registerRankOpenApi } from "@/module/rank/rank.openapi.js";
 import { registerReportOpenApi } from "@/module/report/report.openapi.js";
 import { registerServerInstanceOpenApi } from "@/module/server-instance/server-instance.openapi.js";

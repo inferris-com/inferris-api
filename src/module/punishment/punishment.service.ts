@@ -1,47 +1,33 @@
 import { randomInt } from "node:crypto";
 
-import { PgErrorCode, isPgErrorCode } from "@/shared/db/pg-error.utils.js";
 import {
   ActivePunishmentConflictError,
   InvalidPunishmentDurationError,
   InvalidPunishmentSubjectError,
   PunishmentAlreadyRevokedError,
   PunishmentNotFoundError,
-} from "@/module/punishment/punishment.errors.js";
-import { toPunishmentResponse } from "@/module/punishment/punishment.mapper.js";
-import type { PunishmentPgRepository } from "@/module/punishment/punishment.pg-repository.js";
-import type { PunishmentPublisher } from "@/module/punishment/punishment.publisher.js";
+} from "./punishment.errors.js";
+import { toPunishmentResponse } from "./punishment.mapper.js";
+import type { PunishmentRepository } from "./punishment.repository.js";
+import type { PunishmentEventPublisher } from "./punishment.publisher.js";
+import type { PunishmentListResponse, PunishmentResponse } from "./punishment.response-types.js";
 import type {
-  PunishmentListItemResponse,
-  PunishmentResponse,
-} from "@/module/punishment/punishment.response-types.js";
-import type {
-  CreatePunishmentBody,
-  ListPunishmentsQuery,
-  RevokePunishmentBody,
-} from "@/module/punishment/punishment.schemas.js";
+  CreatePunishmentInput,
+  ListPunishmentsInput,
+  RevokePunishmentInput,
+} from "./punishment.operations.js";
 
 const punishmentCodeAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const punishmentCodeLength = 10;
 const maxPunishmentCodeCreateAttempts = 5;
 
-export type PunishmentListResponse = {
-  data: PunishmentListItemResponse[];
-  meta: {
-    count: number;
-    total: number;
-    limit: number;
-    offset: number;
-  };
-};
-
 export class PunishmentService {
   constructor(
-    private readonly repo: PunishmentPgRepository,
-    private readonly publisher: PunishmentPublisher,
+    private readonly repo: PunishmentRepository,
+    private readonly publisher: PunishmentEventPublisher,
   ) {}
 
-  async listPunishments(query: ListPunishmentsQuery): Promise<PunishmentListResponse> {
+  async listPunishments(query: ListPunishmentsInput): Promise<PunishmentListResponse> {
     const result = await this.repo.listPunishments(query);
 
     return {
@@ -81,7 +67,7 @@ export class PunishmentService {
   }
 
   async createPunishment(
-    input: CreatePunishmentBody,
+    input: CreatePunishmentInput,
     issuerActorId: string,
   ): Promise<PunishmentResponse> {
     this.validateDuration(input);
@@ -113,28 +99,19 @@ export class PunishmentService {
   }
 
   private async createPunishmentWithUniqueCode(
-    input: CreatePunishmentBody,
+    input: CreatePunishmentInput,
     subjectActorId: string,
     issuerActorId: string,
   ) {
     for (let attempt = 1; attempt <= maxPunishmentCodeCreateAttempts; attempt += 1) {
-      try {
-        return await this.repo.createPunishment({
-          ...input,
-          code: generatePunishmentCode(),
-          subjectActorId,
-          issuerActorId,
-        });
-      } catch (err) {
-        if (
-          isPgErrorCode(err, PgErrorCode.UniqueViolation) &&
-          err.constraint === "uq_punishments_code" &&
-          attempt < maxPunishmentCodeCreateAttempts
-        ) {
-          continue;
-        }
-
-        throw err;
+      const result = await this.repo.createPunishment({
+        ...input,
+        code: generatePunishmentCode(),
+        subjectActorId,
+        issuerActorId,
+      });
+      if (result.status === "created") {
+        return result.punishment;
       }
     }
 
@@ -143,7 +120,7 @@ export class PunishmentService {
 
   async revokePunishment(
     id: string,
-    input: RevokePunishmentBody,
+    input: RevokePunishmentInput,
     liftedByActorId: string,
   ): Promise<PunishmentResponse> {
     const punishment = await this.repo.revokePunishment({
@@ -170,7 +147,7 @@ export class PunishmentService {
     return response;
   }
 
-  private validateDuration(input: CreatePunishmentBody): void {
+  private validateDuration(input: CreatePunishmentInput): void {
     if ((input.type === "warn" || input.type === "kick") && input.endsAtMs !== undefined) {
       throw new InvalidPunishmentDurationError("Warnings and kicks cannot have an end time.");
     }
@@ -184,7 +161,7 @@ export class PunishmentService {
 
   async expirePunishments(
     subjectActorId?: string,
-    type?: CreatePunishmentBody["type"],
+    type?: CreatePunishmentInput["type"],
     punishmentId?: string,
   ): Promise<PunishmentResponse[]> {
     const expiredPunishments = await this.repo.expirePunishments(
