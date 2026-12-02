@@ -15,7 +15,7 @@ import { createMetricsRouter } from "@/module/metrics/metrics.route.js";
 import { createModCaseRouter } from "@/module/mod-case/mod-case.route.js";
 import { createPermissionRouter } from "@/module/permission/permission.route.js";
 import { createPlayerSessionRouter } from "@/module/player-session/player-session.route.js";
-import { createPlayerRouter } from "@/module/player/player.route.js";
+import { createPlayerRouter } from "@/module/player/http/player.route.js";
 import { createPunishmentRouter } from "@/module/punishment/punishment.route.js";
 import { createRankRouter } from "@/module/rank/rank.route.js";
 import { createReportRouter } from "@/module/report/report.route.js";

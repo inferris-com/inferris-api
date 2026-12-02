@@ -18,7 +18,7 @@ import {
   playerResponseSchema,
   playerSearchResultResponseSchema,
   playerSummaryResponseSchema,
-} from "@/module/player/player.response.types.js";
+} from "@/module/player/player.response-types.js";
 import {
   assignPlayerNicknameBodySchema,
   createPlayerBadgeAssignmentBodySchema,
@@ -36,7 +36,7 @@ import {
   searchPlayersQuerySchema,
   updatePlayerBodySchema,
   updatePlayerProfileBodySchema,
-} from "@/module/player/player.schemas.js";
+} from "@/module/player/http/player.schemas.js";
 
 export function registerPlayerOpenApi(registry: OpenAPIRegistry) {
   registry.registerPath({

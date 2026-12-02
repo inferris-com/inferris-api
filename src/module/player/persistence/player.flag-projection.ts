@@ -30,7 +30,8 @@ export function storedPlayerFlags(value: string) {
 }
 
 /**
- * Select against the unaliased players table. The mask removes all managed bits
+ * Select against a relation named players exposing id, actor_id, and flags.
+ * The mask removes all managed bits
  * first (even inactive definitions), then projects currently true, active flags.
  * Other bits survive unchanged; absent definitions do not invent bit positions.
  */

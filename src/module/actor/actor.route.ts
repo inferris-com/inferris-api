@@ -13,7 +13,7 @@ import {
 import type { ApiListSuccess, ApiSuccess } from "@/shared/http/api-response.types.js";
 import type { ActorResponse } from "@/module/actor/actor.response.types.js";
 import { validateRequest } from "@/middleware/validation.js";
-import { type PlayerIdParams, playerIdParamsSchema } from "@/module/player/player.schemas.js";
+import { type PlayerIdParams, playerIdParamsSchema } from "@/module/player/http/player.schemas.js";
 import { auditMutation, authorize } from "@/module/auth/auth.middleware.js";
 import type { AuthRepository } from "@/module/auth/auth.repository.js";
 

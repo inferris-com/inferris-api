@@ -16,7 +16,7 @@ import type {
   PlayerResponse,
   PlayerSearchResultResponse,
   PlayerSummaryResponse,
-} from "./player.response.types.js";
+} from "./player.response-types.js";
 
 export function toPlayerSummaryResponse(row: PlayerSummaryRecord): PlayerSummaryResponse {
   return {

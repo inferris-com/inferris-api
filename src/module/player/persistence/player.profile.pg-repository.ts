@@ -1,9 +1,9 @@
 import type { Kysely, UpdateObject } from "kysely";
 
 import type { DB } from "@/db/types.js";
-import type { ProfilePatch } from "./player.operations.js";
-import type { PlayerProfileRow } from "./player.records.js";
-import type { PlayerProfileRepository } from "./player.repository.js";
+import type { ProfilePatch } from "../player.operations.js";
+import type { PlayerProfileRow } from "../player.records.js";
+import type { PlayerProfileRepository } from "../player.repository.js";
 import { lockActivePlayer } from "./player.pg-queries.js";
 
 export class PlayerProfilePgRepository implements PlayerProfileRepository {

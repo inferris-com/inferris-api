@@ -1,7 +1,7 @@
 import {
   updatePlayerBodySchema,
   updatePlayerProfileBodySchema,
-} from "@/module/player/player.schemas.js";
+} from "@/module/player/http/player.schemas.js";
 import { describe, expect, test } from "@jest/globals";
 
 import {

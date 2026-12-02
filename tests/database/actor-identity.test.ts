@@ -10,7 +10,7 @@ import { up as enforceUniqueArgusActor } from "@/db/migrations/20260929000000_un
 import { ActorPgRepository } from "@/module/actor/actor.pg-repository.js";
 import { loadActorSummaries } from "@/module/actor/actor-summary.js";
 import { ReportPgRepository } from "@/module/report/report.pg-repository.js";
-import { PlayerPgRepository } from "@/module/player/player.pg-repository.js";
+import { PlayerPgRepository } from "@/module/player/persistence/player.pg-repository.js";
 import { PlayerService } from "@/module/player/player.service.js";
 import { WatchlistPgRepository } from "@/module/watchlist/watchlist.pg-repository.js";
 import { PunishmentPgRepository } from "@/module/punishment/punishment.pg-repository.js";
@@ -107,6 +107,38 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       chatChannel: "global",
     });
   }
+
+  test("player list pagination preserves filtering, ordering, and effective flags", async () => {
+    const fixtures = [];
+    for (const suffix of ["d", "b", "a", "c", "e"]) {
+      fixtures.push(await createPlayer(`PageCheck_${suffix}`));
+    }
+    const archived = fixtures.find((player) => player.username === "PageCheck_b")!;
+    const nicked = fixtures.find((player) => player.username === "PageCheck_c")!;
+    await service.deletePlayer(archived.id);
+    await db
+      .insertInto("player_nicknames")
+      .values({ player_id: nicked.id, nickname: "PageCheckAlias" })
+      .execute();
+    await service.updatePlayer(nicked.id, { flags: "2" }); // Stored VANISHED + derived NICKED.
+
+    queries.length = 0;
+    const page = await players.listPlayers({ username: "pagecheck_", limit: 2, offset: 1 });
+    expect(queries).toHaveLength(1);
+    expect(page.map((player) => player.username)).toEqual(["PageCheck_c", "PageCheck_d"]);
+    expect(page[0]?.flags).toBe("6");
+    expect(page[0]).toEqual(
+      expect.objectContaining({
+        id: nicked.id,
+        actor_id: nicked.actorId,
+        mojang_id: nicked.mojangId,
+      }),
+    );
+    expect(page[0]).not.toHaveProperty("deleted_at_ms");
+    const details = await service.getPlayer(nicked.id);
+    expect(page[0]?.flags).toBe(details.flags);
+    expect(await players.listPlayers({ username: "pagecheck_", limit: 2, offset: 4 })).toEqual([]);
+  });
 
   test("identity expansion keeps list query counts constant at 25 and 100 rows", async () => {
     const subjects = await db

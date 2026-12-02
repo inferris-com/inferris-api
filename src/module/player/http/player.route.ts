@@ -28,7 +28,7 @@ import {
   updatePlayerBodySchema,
   updatePlayerProfileBodySchema,
 } from "./player.schemas.js";
-import type { PlayerService } from "./player.service.js";
+import type { PlayerService } from "../player.service.js";
 
 function listBody<T>(data: T[]): ApiListSuccess<T> {
   return { data, meta: { count: data.length } };

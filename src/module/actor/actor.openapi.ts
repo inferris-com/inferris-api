@@ -7,7 +7,7 @@ import {
   successResponse,
   listResponse,
 } from "@/openapi/openapi.helpers.js";
-import { playerIdParamsSchema } from "@/module/player/player.schemas.js";
+import { playerIdParamsSchema } from "@/module/player/http/player.schemas.js";
 import { actorResponseSchema } from "@/module/actor/actor.response.types.js";
 import {
   actorIdParamsSchema,

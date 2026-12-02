@@ -4,13 +4,13 @@ import type { DB } from "@/db/types.js";
 import { ValidationError } from "@/error/app-error.js";
 import { GroupNotFoundError } from "@/module/group/group.errors.js";
 import { RankNotFoundError } from "@/module/rank/rank.errors.js";
-import type { AssignBadgeInput, ReplaceRankAssignmentInput } from "./player.operations.js";
-import type { PlayerBadgeRow, PlayerRankRow } from "./player.records.js";
+import type { AssignBadgeInput, ReplaceRankAssignmentInput } from "../player.operations.js";
+import type { PlayerBadgeRow, PlayerRankRow } from "../player.records.js";
 import type {
   CreateBadgeAssignmentResult,
   DeleteBadgeAssignmentResult,
   PlayerAssignmentRepository,
-} from "./player.repository.js";
+} from "../player.repository.js";
 import { activePlayerExists, lockActivePlayer } from "./player.pg-queries.js";
 
 export class PlayerAssignmentPgRepository implements PlayerAssignmentRepository {

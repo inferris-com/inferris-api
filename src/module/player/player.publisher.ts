@@ -2,7 +2,7 @@ import type { RedisClient } from "@/redis/index.js";
 import type {
   PlayerBadgeAssignmentResponse,
   PlayerRankAssignmentResponse,
-} from "@/module/player/player.response.types.js";
+} from "@/module/player/player.response-types.js";
 import type { WatchlistEntryResponse } from "@/module/watchlist/watchlist.response-types.js";
 
 export const playerEventChannel = "player.events";

@@ -3,8 +3,8 @@ import { sql, type InsertObject, type Kysely, type Transaction, type UpdateObjec
 import type { DbExecutor } from "@/db/index.js";
 import type { DB } from "@/db/types.js";
 import { isPgErrorCode, PgErrorCode } from "@/shared/db/pg-error.utils.js";
-import type { PlayerFlagDefinition } from "./player-flags.js";
-import { PlayerUsernameConflictError } from "./player.errors.js";
+import type { PlayerFlagDefinition } from "../player-flags.js";
+import { PlayerUsernameConflictError } from "../player.errors.js";
 import { effectivePlayerFlags, storedPlayerFlags } from "./player.flag-projection.js";
 import { PlayerAssignmentPgRepository } from "./player.assignments.pg-repository.js";
 import { PlayerNicknamePgRepository } from "./player.nicknames.pg-repository.js";
@@ -16,9 +16,9 @@ import type {
   MinecraftPlayerIdentityInput,
   PlayerPatch,
   SearchPlayersInput,
-} from "./player.operations.js";
-import type { PlayerDetailsRecord, PlayerIdentityRecord } from "./player.records.js";
-import type { CreatePlayerResult, PlayerRepository } from "./player.repository.js";
+} from "../player.operations.js";
+import type { PlayerDetailsRecord, PlayerIdentityRecord } from "../player.records.js";
+import type { CreatePlayerResult, PlayerRepository } from "../player.repository.js";
 
 export class PlayerPgRepository implements PlayerRepository {
   readonly profiles: PlayerProfilePgRepository;
@@ -72,8 +72,29 @@ export class PlayerPgRepository implements PlayerRepository {
   }
 
   async listPlayers({ limit, offset, username }: ListPlayersInput) {
-    return this.db
+    // Page before projecting flags: PostgreSQL can evaluate SELECT expressions for
+    // rows discarded by OFFSET, repeating the related-table checks for every skipped
+    // player. Keep flags in the outer query so only this page pays that cost.
+    const page = this.db
       .selectFrom("players")
+      .select([
+        "players.id",
+        "players.mojang_id",
+        "players.actor_id",
+        "players.username",
+        "players.orbs",
+        "players.active_channel_key",
+        "players.flags",
+      ])
+      .$if(username !== undefined, (qb) => qb.where("players.username", "ilike", `%${username}%`))
+      .where("players.deleted_at_ms", "is", null)
+      .orderBy("players.username", "asc")
+      .orderBy("players.id", "asc")
+      .limit(limit)
+      .offset(offset);
+
+    return this.db
+      .selectFrom(page.as("players"))
       .select([
         "players.id",
         "players.mojang_id",
@@ -83,12 +104,8 @@ export class PlayerPgRepository implements PlayerRepository {
         "players.active_channel_key",
       ])
       .select(effectivePlayerFlags().as("flags"))
-      .$if(username !== undefined, (qb) => qb.where("players.username", "ilike", `%${username}%`))
-      .where("players.deleted_at_ms", "is", null)
       .orderBy("players.username", "asc")
       .orderBy("players.id", "asc")
-      .limit(limit)
-      .offset(offset)
       .execute();
   }
 

@@ -31,7 +31,7 @@ import type {
   PlayerResponse,
   PlayerSearchResultResponse,
   PlayerSummaryResponse,
-} from "./player.response.types.js";
+} from "./player.response-types.js";
 import type {
   CreatePlayerInput,
   AssignNicknameInput,

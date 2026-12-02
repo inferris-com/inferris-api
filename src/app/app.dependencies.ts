@@ -38,7 +38,7 @@ import { PermissionPgRepository } from "@/module/permission/permission.pg-reposi
 import { PermissionService } from "@/module/permission/permission.service.js";
 import { PlayerSessionPgRepository } from "@/module/player-session/player-session.pg-repository.js";
 import { PlayerSessionService } from "@/module/player-session/player-session.service.js";
-import { PlayerPgRepository } from "@/module/player/player.pg-repository.js";
+import { PlayerPgRepository } from "@/module/player/persistence/player.pg-repository.js";
 import { PlayerService } from "@/module/player/player.service.js";
 import { GroupPgRepository } from "@/module/group/group.pg-repository.js";
 import { GroupService } from "@/module/group/group.service.js";

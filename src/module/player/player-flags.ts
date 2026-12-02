@@ -4,7 +4,7 @@ import type { PlayerFlagDefinitions } from "@/db/types.js";
 import type {
   PlayerFlagDefinitionResponse,
   PlayerFlagBitmaskResponse,
-} from "./player.response.types.js";
+} from "./player.response-types.js";
 
 export type PlayerFlagDefinition = Selectable<PlayerFlagDefinitions>;
 

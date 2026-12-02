@@ -2,13 +2,13 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "@/db/types.js";
 import { isPgErrorCode, PgErrorCode } from "@/shared/db/pg-error.utils.js";
-import type { AssignNicknameInput } from "./player.operations.js";
-import type { PlayerNicknameRecord } from "./player.records.js";
+import type { AssignNicknameInput } from "../player.operations.js";
+import type { PlayerNicknameRecord } from "../player.records.js";
 import type {
   AssignNicknameResult,
   PlayerNicknameRepository,
   RevokeNicknameResult,
-} from "./player.repository.js";
+} from "../player.repository.js";
 import { activePlayerExists, lockActivePlayer } from "./player.pg-queries.js";
 
 export class PlayerNicknamePgRepository implements PlayerNicknameRepository {
