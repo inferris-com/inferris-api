@@ -13,7 +13,7 @@ import {
   serverInstanceMetricsResponseSchema,
   serverInstancePresenceResponseSchema,
   serverInstanceResponseSchema,
-} from "@/module/server-instance/server-instance.response-types.js";
+} from "../server-instance.response-types.js";
 import {
   registerServerInstanceBodySchema,
   serverInstanceEventBodySchema,
@@ -21,7 +21,7 @@ import {
   serverInstanceIdParamsSchema,
   serverInstanceMetricsBodySchema,
   serverInstancePresenceBodySchema,
-} from "@/module/server-instance/server-instance.schemas.js";
+} from "./server-instance.schemas.js";
 
 const serverInstanceSecurity = [{ bearerAuth: [] }];
 

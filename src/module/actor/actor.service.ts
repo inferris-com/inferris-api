@@ -1,27 +1,13 @@
-import type { ActorPgRepository } from "@/module/actor/actor.pg-repository.js";
-import { ActorNotFoundError, ActorsNotFoundError } from "@/module/actor/actor.errors.js";
-import type { ActorResponse } from "@/module/actor/actor.response.types.js";
-import { toActorResponse } from "@/module/actor/actor.mapper.js";
-import type {
-  ListActorsQuery,
-  SearchActorsQuery,
-  UpdateActorBody,
-} from "@/module/actor/actor.schemas.js";
-
-export type ActorListResponse = {
-  data: ActorResponse[];
-  meta: {
-    count: number;
-    total: number;
-    limit: number;
-    offset: number;
-  };
-};
+import { ActorNotFoundError, ActorsNotFoundError } from "./actor.errors.js";
+import { toActorResponse } from "./actor.mapper.js";
+import type { ActorPatch, ListActorsInput, SearchActorsInput } from "./actor.operations.js";
+import type { ActorRepository } from "./actor.repository.js";
+import type { ActorListResponse, ActorResponse } from "./actor.response-types.js";
 
 export class ActorService {
-  constructor(private readonly repo: ActorPgRepository) {}
+  constructor(private readonly repo: ActorRepository) {}
 
-  async listActors(query: ListActorsQuery): Promise<ActorListResponse> {
+  async listActors(query: ListActorsInput): Promise<ActorListResponse> {
     const actors = await this.repo.listActors(query);
 
     if (!actors) {
@@ -39,7 +25,7 @@ export class ActorService {
     };
   }
 
-  async searchActors(query: SearchActorsQuery): Promise<ActorResponse[]> {
+  async searchActors(query: SearchActorsInput): Promise<ActorResponse[]> {
     const actors = await this.repo.searchActors(query);
     return actors.map(toActorResponse);
   }
@@ -63,7 +49,7 @@ export class ActorService {
     return toActorResponse(actor);
   }
 
-  async updateActorById(id: string, updateActorBody: UpdateActorBody): Promise<ActorResponse> {
+  async updateActorById(id: string, updateActorBody: ActorPatch): Promise<ActorResponse> {
     const actor = await this.repo.updateActorById(id, updateActorBody);
 
     if (!actor) {

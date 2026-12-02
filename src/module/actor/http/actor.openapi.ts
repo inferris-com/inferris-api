@@ -1,20 +1,20 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 
+import { playerIdParamsSchema } from "@/module/player/http/player.schemas.js";
 import {
-  userOrServiceSecurity,
   jsonBody,
+  listResponse,
   standardErrorResponses,
   successResponse,
-  listResponse,
+  userOrServiceSecurity,
 } from "@/openapi/openapi.helpers.js";
-import { playerIdParamsSchema } from "@/module/player/http/player.schemas.js";
-import { actorResponseSchema } from "@/module/actor/actor.response.types.js";
+import { actorResponseSchema } from "../actor.response-types.js";
 import {
   actorIdParamsSchema,
   listActorsQuerySchema,
   searchActorsQuerySchema,
   updateActorBodySchema,
-} from "@/module/actor/actor.schemas.js";
+} from "./actor.schemas.js";
 
 export function registerActorOpenApi(registry: OpenAPIRegistry) {
   registry.registerPath({

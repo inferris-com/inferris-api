@@ -1,19 +1,10 @@
-import type { Selectable, Updateable } from "kysely";
-import type { Lockdowns, ServerAccessPolicies, Servers } from "@/db/types.js";
-import type {
-  AccessResponse,
-  LockdownResponse,
-  ServerResponse,
-} from "@/module/server/server.response.types.js";
 import { int8ToStringOrDefault, int8ToStringOrNull } from "@/shared/db/int8.js";
 import type {
-  ReplaceServerAccessBody,
-  UpdateLockdownBody,
-} from "@/module/server/server.schemas.js";
-
-export type ServerWithPresence = Selectable<Servers> & {
-  status?: "online" | "offline";
-};
+  ServerWithPresence,
+  ServerAccessPolicyRecord,
+  LockdownRecord,
+} from "./server.records.js";
+import type { AccessResponse, LockdownResponse, ServerResponse } from "./server.response-types.js";
 
 export function toServerResponse(servers: ServerWithPresence): ServerResponse {
   return {
@@ -29,7 +20,7 @@ export function toServerResponse(servers: ServerWithPresence): ServerResponse {
   };
 }
 
-export function toAccessResponse(access: Selectable<ServerAccessPolicies>): AccessResponse {
+export function toAccessResponse(access: ServerAccessPolicyRecord): AccessResponse {
   return {
     id: access.server_id,
     mode: access.mode,
@@ -41,7 +32,7 @@ export function toAccessResponse(access: Selectable<ServerAccessPolicies>): Acce
   };
 }
 
-export function toLockdownResponse(lockdown: Selectable<Lockdowns>): LockdownResponse {
+export function toLockdownResponse(lockdown: LockdownRecord): LockdownResponse {
   return {
     id: lockdown.id,
     scope: lockdown.scope,
@@ -52,27 +43,5 @@ export function toLockdownResponse(lockdown: Selectable<Lockdowns>): LockdownRes
     isActive: lockdown.is_active,
     startedAtMs: lockdown.starts_at_ms,
     endsAtMs: lockdown.ends_at_ms ? lockdown.ends_at_ms : null,
-  };
-}
-
-export function toServerAccessPolicyUpdate(
-  input: ReplaceServerAccessBody,
-): Updateable<ServerAccessPolicies> {
-  return {
-    mode: input.mode,
-    required_permission_id: input.requiredPermissionId,
-    required_rank_key: input.requiredRankKey,
-    note: input.note,
-  };
-}
-
-export function toServerLockdownUpdate(input: UpdateLockdownBody): Updateable<Lockdowns> {
-  return {
-    required_rank_key: input.requiredRankKey,
-    scope: input.scope,
-    reason: input.reason,
-    is_active: input.isActive,
-    starts_at_ms: input.startsAtMs,
-    ends_at_ms: input.endsAtMs,
   };
 }

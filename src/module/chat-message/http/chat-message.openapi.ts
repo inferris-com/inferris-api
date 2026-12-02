@@ -1,21 +1,21 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 
 import {
-  userOrServiceSecurity,
   jsonBody,
   listResponse,
   standardErrorResponses,
   successResponse,
+  userOrServiceSecurity,
 } from "@/openapi/openapi.helpers.js";
 import {
   chatMessageListResponseSchema,
   chatMessageResponseSchema,
-} from "@/module/chat-message/chat-message.response-types.js";
+} from "../chat-message.response-types.js";
 import {
   createChatMessageBatchBodySchema,
   createChatMessageBodySchema,
   listChatMessagesQuerySchema,
-} from "@/module/chat-message/chat-message.schemas.js";
+} from "./chat-message.schemas.js";
 
 export function registerChatMessageOpenApi(registry: OpenAPIRegistry) {
   registry.registerPath({

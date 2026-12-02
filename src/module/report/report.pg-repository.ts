@@ -2,8 +2,8 @@ import { type Kysely, sql, type Selectable } from "kysely";
 
 import type { DB, ReportComments, Reports } from "@/db/types.js";
 import type { PaginatedResult } from "@/shared/pagination.schemas.js";
-import { loadActorSummaries } from "@/module/actor/actor-summary.js";
-import type { ActorSummaryResponse } from "@/module/actor/actor.response.types.js";
+import { loadActorSummaries } from "@/module/actor/persistence/actor-summary.js";
+import type { ActorSummaryResponse } from "@/module/actor/actor.response-types.js";
 import type {
   CreateReportBody,
   CreateReportCommentBody,

@@ -1,11 +1,8 @@
 import { config } from "@/config.js";
 import type { RedisClient } from "@/redis/index.js";
-import type {
-  BufferedChatMessage,
-  ChatMessageListFilters,
-  ChatMessageRecord,
-  ChatMessageWriteInput,
-} from "@/module/chat-message/chat-message.types.js";
+import type { ChatMessageBuffer, EnqueueResult } from "../chat-message.buffer.js";
+import type { ChatMessageListFilters, ChatMessageWriteInput } from "../chat-message.operations.js";
+import type { BufferedChatMessage, ChatMessageRecord } from "../chat-message.records.js";
 
 const pendingPrefix = "chat:pending:";
 const dedupePrefix = "chat:dedupe:";
@@ -41,13 +38,7 @@ end
 return 1
 `;
 
-type EnqueueResult = {
-  status: "created" | "duplicate";
-  messageId: string;
-  ingestStreamId: string | null;
-};
-
-export class ChatMessageRedisBuffer {
+export class ChatMessageRedisBuffer implements ChatMessageBuffer {
   constructor(private readonly redis: RedisClient) {}
 
   get streamKey(): string {

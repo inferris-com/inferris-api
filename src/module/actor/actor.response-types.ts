@@ -38,3 +38,13 @@ export const actorSummaryResponseSchema = z
   .openapi("ActorSummaryResponse");
 
 export type ActorSummaryResponse = z.infer<typeof actorSummaryResponseSchema>;
+
+export type ActorListResponse = {
+  data: ActorResponse[];
+  meta: {
+    count: number;
+    total: number;
+    limit: number;
+    offset: number;
+  };
+};

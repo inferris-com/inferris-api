@@ -6,12 +6,12 @@ import request from "supertest";
 
 import type { DB } from "@/db/types.js";
 import { up as createTables } from "@/db/migrations/20260506000000_create_dev_tables.js";
-import { ServerPgRepository } from "@/module/server/server.pg-repository.js";
+import { ServerPgRepository } from "@/module/server/persistence/server.pg-repository.js";
 import { ServerService } from "@/module/server/server.service.js";
 import type { RedisClient } from "@/redis/index.js";
 import type { PlayerService } from "@/module/player/player.service.js";
-import type { AuthenticatedCreateLockdownBody } from "@/module/server/server.schemas.js";
-import { lockdownResponseSchema } from "@/module/server/server.response.types.js";
+import type { AuthenticatedCreateLockdownBody } from "@/module/server/http/server.schemas.js";
+import { lockdownResponseSchema } from "@/module/server/server.response-types.js";
 import type { AppDependencies } from "@/app/app.dependencies.js";
 import { createApp } from "@/server.js";
 import { createTestDependencies } from "@tests/integration/app-test-utils.js";

@@ -1,5 +1,4 @@
 import { config } from "@/config.js";
-import type { RedisClient } from "@/redis/index.js";
 import {
   createMinecraftSessionToken,
   createServerInstanceToken,
@@ -11,24 +10,26 @@ import {
 } from "@/module/auth/auth.service.js";
 import type { AuthContext } from "@/module/auth/auth.types.js";
 import type { PlayerService } from "@/module/player/player.service.js";
+import type { RedisClient } from "@/redis/index.js";
 import {
   InvalidServerEventPayloadError,
-  ServerInstanceInactiveError,
   ProxyInstanceRequiredError,
   ServerInstanceEventConflictError,
+  ServerInstanceInactiveError,
   ServerInstanceNotFoundError,
   ServerInstanceRegistrationForbiddenError,
   ServerInstanceSequenceGapError,
-} from "@/module/server-instance/server-instance.errors.js";
-import { toServerInstanceResponse } from "@/module/server-instance/server-instance.mapper.js";
-import type { ServerInstancePgRepository } from "@/module/server-instance/server-instance.pg-repository.js";
+} from "./server-instance.errors.js";
+import { toServerInstanceResponse } from "./server-instance.mapper.js";
 import type {
-  RegisterServerInstanceBody,
-  ServerInstanceEventBody,
-  ServerInstanceHeartbeatBody,
-  ServerInstanceMetricsBody,
-  ServerInstancePresenceBody,
-} from "@/module/server-instance/server-instance.schemas.js";
+  AuthenticatedServerInstance,
+  RegisterServerInstanceInput,
+  ServerInstanceEventInput,
+  ServerInstanceHeartbeatInput,
+  ServerInstanceMetricsInput,
+  ServerInstancePresenceInput,
+} from "./server-instance.operations.js";
+import type { ServerInstanceRepository } from "./server-instance.repository.js";
 import type {
   RegisterServerInstanceResponse,
   ServerInstanceEventResponse,
@@ -36,26 +37,19 @@ import type {
   ServerInstanceMetricsResponse,
   ServerInstancePresenceResponse,
   ServerInstanceResponse,
-} from "@/module/server-instance/server-instance.response-types.js";
+} from "./server-instance.response-types.js";
 
 type MinecraftSessionIssueInput = Omit<MinecraftSessionState, "issuedAtMs">;
 
-export type AuthenticatedServerInstance = {
-  id: string;
-  serverId: string;
-  serverType: string;
-  state: string;
-};
-
 export class ServerInstanceService {
   constructor(
-    private readonly repo: ServerInstancePgRepository,
+    private readonly repo: ServerInstanceRepository,
     private readonly players: PlayerService,
     private readonly redis: RedisClient,
   ) {}
 
   async registerInstance(
-    input: RegisterServerInstanceBody,
+    input: RegisterServerInstanceInput,
     auth: AuthContext | undefined,
   ): Promise<RegisterServerInstanceResponse> {
     const token = createServerInstanceToken();
@@ -90,7 +84,7 @@ export class ServerInstanceService {
 
   async heartbeat(
     auth: AuthenticatedServerInstance,
-    input: ServerInstanceHeartbeatBody,
+    input: ServerInstanceHeartbeatInput,
   ): Promise<ServerInstanceHeartbeatResponse> {
     const result = await this.repo.heartbeat(auth, input);
 
@@ -103,7 +97,7 @@ export class ServerInstanceService {
 
   async recordMetrics(
     auth: AuthenticatedServerInstance,
-    input: ServerInstanceMetricsBody,
+    input: ServerInstanceMetricsInput,
   ): Promise<ServerInstanceMetricsResponse> {
     const result = await this.repo.recordMetrics(auth, input);
 
@@ -116,7 +110,7 @@ export class ServerInstanceService {
 
   async reconcilePresence(
     auth: AuthenticatedServerInstance,
-    input: ServerInstancePresenceBody,
+    input: ServerInstancePresenceInput,
   ): Promise<ServerInstancePresenceResponse> {
     const result = await this.repo.reconcilePresence(auth, input);
 
@@ -144,7 +138,7 @@ export class ServerInstanceService {
 
   async processEvent(
     auth: AuthenticatedServerInstance,
-    input: ServerInstanceEventBody,
+    input: ServerInstanceEventInput,
   ): Promise<ServerInstanceEventResponse> {
     const result = await this.repo.processEvent(auth, input, (payload) =>
       this.resolvePlayerIdentity(payload, auth.serverId),

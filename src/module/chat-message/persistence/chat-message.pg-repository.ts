@@ -1,12 +1,10 @@
 import { type Insertable, type Kysely, type Selectable, sql } from "kysely";
+import type { ChatMessageRepository } from "../chat-message.repository.js";
 
 import type { ChatMessages, DB, JsonValue } from "@/db/types.js";
-import { loadActorSummaries } from "@/module/actor/actor-summary.js";
-import type {
-  BufferedChatMessage,
-  ChatMessageListFilters,
-  ChatMessageRecord,
-} from "@/module/chat-message/chat-message.types.js";
+import { loadActorSummaries } from "@/module/actor/persistence/actor-summary.js";
+import type { ChatMessageListFilters } from "../chat-message.operations.js";
+import type { BufferedChatMessage, ChatMessageRecord } from "../chat-message.records.js";
 
 type ChatMessageRow = Selectable<ChatMessages> & {
   player_id: string | null;
@@ -17,7 +15,7 @@ type ChatMessageRow = Selectable<ChatMessages> & {
 
 export type InsertChatMessageInput = Insertable<ChatMessages>;
 
-export class ChatMessagePgRepository {
+export class ChatMessagePgRepository implements ChatMessageRepository {
   constructor(private readonly db: Kysely<DB>) {}
 
   async actorExists(actorId: string): Promise<boolean> {

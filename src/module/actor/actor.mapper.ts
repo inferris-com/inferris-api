@@ -1,10 +1,7 @@
-import type { Selectable } from "kysely";
-import type { Actors } from "@/db/types.js";
-import type { ActorResponse } from "@/module/actor/actor.response.types.js";
+import type { ActorRecord } from "./actor.records.js";
+import type { ActorResponse } from "./actor.response-types.js";
 
-export function toActorResponse(
-  actor: Selectable<Actors> & { player_id?: string | null },
-): ActorResponse {
+export function toActorResponse(actor: ActorRecord): ActorResponse {
   return {
     id: actor.id,
     name: actor.name,

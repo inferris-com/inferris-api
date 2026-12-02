@@ -1,7 +1,7 @@
 import type { Kysely } from "kysely";
 
 import type { DB } from "@/db/types.js";
-import type { ActorSummaryResponse } from "@/module/actor/actor.response.types.js";
+import type { ActorSummaryResponse } from "../actor.response-types.js";
 
 // List projections need labels and links, not player profiles, ranks, or badges.
 export async function loadActorSummaries(

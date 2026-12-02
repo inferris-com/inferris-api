@@ -1,32 +1,3 @@
-import {
-  ServerAlreadyExistsError,
-  ServerLockdownAlreadyExistsError,
-  ServerNotFoundError,
-} from "@/module/server/server.errors.js";
-import {
-  toAccessResponse,
-  toLockdownResponse,
-  toServerResponse,
-} from "@/module/server/server.mapper.js";
-import type {
-  AccessResponse,
-  LockdownResponse,
-  NetworkSessionResponse,
-  ServerHeartbeatResponse,
-  BackendSessionResponse,
-  ServerResponse,
-} from "@/module/server/server.response.types.js";
-import type { ServerPgRepository } from "@/module/server/server.pg-repository.js";
-import type {
-  AuthenticatedCreateLockdownBody,
-  CreatePlayerSessionBody,
-  CreateServerBody,
-  ReplaceServerAccessBody,
-  ServerHeartbeatBody,
-  UpdateLockdownBody,
-  UpdateServerBody,
-} from "@/module/server/server.schemas.js";
-import type { RedisClient } from "@/redis/index.js";
 import { config } from "@/config.js";
 import { createMinecraftSessionToken } from "@/module/auth/auth.crypto.js";
 import {
@@ -35,17 +6,40 @@ import {
   type MinecraftSessionState,
 } from "@/module/auth/auth.service.js";
 import type { PlayerService } from "@/module/player/player.service.js";
-import { ConflictError, ValidationError } from "@/error/app-error.js";
-import { isPgErrorCode, PgErrorCode } from "@/shared/db/pg-error.utils.js";
+import type { RedisClient } from "@/redis/index.js";
+import {
+  ServerAlreadyExistsError,
+  ServerLockdownAlreadyExistsError,
+  ServerNotFoundError,
+} from "./server.errors.js";
+import { toAccessResponse, toLockdownResponse, toServerResponse } from "./server.mapper.js";
+import type {
+  CreateLockdownInput,
+  CreatePlayerSessionInput,
+  CreateServerInput,
+  LockdownPatch,
+  ReplaceServerAccessInput,
+  ServerHeartbeatInput,
+  ServerPatch,
+} from "./server.operations.js";
+import type { ServerRepository } from "./server.repository.js";
+import type {
+  AccessResponse,
+  BackendSessionResponse,
+  LockdownResponse,
+  NetworkSessionResponse,
+  ServerHeartbeatResponse,
+  ServerResponse,
+} from "./server.response-types.js";
 
 export class ServerService {
   constructor(
-    private readonly repo: ServerPgRepository,
+    private readonly repo: ServerRepository,
     private readonly redis: RedisClient,
     private readonly players: PlayerService,
   ) {}
 
-  async registerServer(input: CreateServerBody): Promise<ServerResponse> {
+  async registerServer(input: CreateServerInput): Promise<ServerResponse> {
     const server = await this.repo.registerServer(input);
 
     return toServerResponse(server);
@@ -59,7 +53,7 @@ export class ServerService {
 
   async startNetworkSession(
     serverId: string,
-    input: CreatePlayerSessionBody,
+    input: CreatePlayerSessionInput,
   ): Promise<NetworkSessionResponse> {
     const server = await this.repo.findServerById(serverId);
     if (!server) {
@@ -71,7 +65,7 @@ export class ServerService {
       username: input.username,
       serverId,
     });
-    const session = await this.repo.startNetworkSession(serverId, {
+    const session = await this.repo.sessions.startNetworkSession(serverId, {
       playerId: player.id,
       actorId: player.actor_id,
       mojangId: player.mojang_id,
@@ -117,7 +111,7 @@ export class ServerService {
       return;
     }
 
-    const session = await this.repo.endNetworkSession(
+    const session = await this.repo.sessions.endNetworkSession(
       serverId,
       {
         playerId: player.id,
@@ -140,14 +134,14 @@ export class ServerService {
 
   async startBackendSession(
     serverId: string,
-    input: CreatePlayerSessionBody,
+    input: CreatePlayerSessionInput,
   ): Promise<BackendSessionResponse> {
     const player = await this.players.getPlayerIdentityByMojangId(input.mojangId);
     if (!player) {
       throw new ServerNotFoundError(serverId);
     }
 
-    const visit = await this.repo.startBackendSession(serverId, {
+    const visit = await this.repo.sessions.startBackendSession(serverId, {
       playerId: player.id,
       actorId: player.actor_id,
       mojangId: player.mojang_id,
@@ -166,7 +160,7 @@ export class ServerService {
       return;
     }
 
-    await this.repo.endBackendSession(
+    await this.repo.sessions.endBackendSession(
       serverId,
       {
         playerId: player.id,
@@ -179,7 +173,7 @@ export class ServerService {
 
   async startPlayerSession(
     serverId: string,
-    input: CreatePlayerSessionBody,
+    input: CreatePlayerSessionInput,
   ): Promise<NetworkSessionResponse> {
     return this.startNetworkSession(serverId, input);
   }
@@ -188,8 +182,8 @@ export class ServerService {
     await this.endNetworkSession(serverId, mojangId);
   }
 
-  async heartbeat(serverId: string, input: ServerHeartbeatBody): Promise<ServerHeartbeatResponse> {
-    const sessions = await this.repo.heartbeat(serverId, input);
+  async heartbeat(serverId: string, input: ServerHeartbeatInput): Promise<ServerHeartbeatResponse> {
+    const sessions = await this.repo.sessions.heartbeat(serverId, input);
 
     if (!sessions) {
       throw new ServerNotFoundError(serverId);
@@ -227,10 +221,10 @@ export class ServerService {
       config.minecraft.heartbeatStaleSeconds * 1000
     ).toString();
 
-    return this.repo.expireInactiveServers(inactiveBeforeMs);
+    return this.repo.sessions.expireInactiveServers(inactiveBeforeMs);
   }
 
-  async createServer(input: CreateServerBody): Promise<ServerResponse> {
+  async createServer(input: CreateServerInput): Promise<ServerResponse> {
     const result = await this.repo.createServer(input);
 
     if (result.status === "conflict") {
@@ -242,26 +236,18 @@ export class ServerService {
 
   async createAccessPolicy(
     serverId: string,
-    input: ReplaceServerAccessBody,
+    input: ReplaceServerAccessInput,
   ): Promise<AccessResponse> {
     const result = await this.repo.createAccessPolicy(serverId, input);
 
     return toAccessResponse(result);
   }
 
-  async createLockdown(
-    serverId: string,
-    input: AuthenticatedCreateLockdownBody,
-  ): Promise<LockdownResponse> {
+  async createLockdown(serverId: string, input: CreateLockdownInput): Promise<LockdownResponse> {
     if (!(await this.repo.findServerById(serverId))) {
       throw new ServerNotFoundError(serverId);
     }
-    const result = await this.repo.createLockdown(serverId, input).catch((error: unknown) => {
-      if (isPgErrorCode(error, PgErrorCode.UniqueViolation)) {
-        throw new ServerLockdownAlreadyExistsError(serverId);
-      }
-      return rethrowServerInputError(error);
-    });
+    const result = await this.repo.createLockdown(serverId, input);
 
     if (result.status === "conflict") {
       throw new ServerLockdownAlreadyExistsError(serverId);
@@ -270,13 +256,8 @@ export class ServerService {
     return toLockdownResponse(result.data);
   }
 
-  async patchServer(id: string, input: UpdateServerBody): Promise<ServerResponse> {
-    const server = await this.repo.updateServerById(id, input).catch((error: unknown) => {
-      if (isPgErrorCode(error, PgErrorCode.UniqueViolation)) {
-        throw new ServerAlreadyExistsError(input.name ?? id);
-      }
-      throw error;
-    });
+  async patchServer(id: string, input: ServerPatch): Promise<ServerResponse> {
+    const server = await this.repo.updateServerById(id, input);
 
     if (!server) {
       throw new ServerNotFoundError(id);
@@ -285,10 +266,8 @@ export class ServerService {
     return toServerResponse(server);
   }
 
-  async updateAccessPolicy(id: string, input: ReplaceServerAccessBody): Promise<AccessResponse> {
-    const policy = await this.repo
-      .updateAccessPolicyByServerId(id, input)
-      .catch(rethrowServerInputError);
+  async updateAccessPolicy(id: string, input: ReplaceServerAccessInput): Promise<AccessResponse> {
+    const policy = await this.repo.updateAccessPolicyByServerId(id, input);
 
     if (!policy) {
       throw new ServerNotFoundError(id);
@@ -296,13 +275,8 @@ export class ServerService {
     return toAccessResponse(policy);
   }
 
-  async patchLockdown(id: string, input: UpdateLockdownBody): Promise<LockdownResponse> {
-    const lockdown = await this.repo.updateLockdownByServerId(id, input).catch((error: unknown) => {
-      if (isPgErrorCode(error, PgErrorCode.UniqueViolation)) {
-        throw new ServerLockdownAlreadyExistsError(id);
-      }
-      return rethrowServerInputError(error);
-    });
+  async patchLockdown(id: string, input: LockdownPatch): Promise<LockdownResponse> {
+    const lockdown = await this.repo.updateLockdownByServerId(id, input);
 
     if (!lockdown) {
       throw new ServerNotFoundError(id);
@@ -368,18 +342,7 @@ export class ServerService {
   }
 
   async deleteServer(id: string): Promise<boolean> {
-    const server = await this.repo.deleteServerById(id).catch((error: unknown) => {
-      if (
-        isPgErrorCode(error, PgErrorCode.ForeignKeyViolation) ||
-        isPgErrorCode(error, PgErrorCode.RestrictViolation)
-      ) {
-        throw new ConflictError({
-          code: "SERVER_IN_USE",
-          message: "Server is referenced by other records.",
-        });
-      }
-      throw error;
-    });
+    const server = await this.repo.deleteServerById(id);
 
     if (server.status !== "deleted") {
       throw new ServerNotFoundError(id);
@@ -404,20 +367,4 @@ export class ServerService {
     }
     return true;
   }
-}
-
-function rethrowServerInputError(error: unknown): never {
-  if (isPgErrorCode(error, PgErrorCode.ForeignKeyViolation)) {
-    throw new ValidationError({
-      code: "VALIDATION_ERROR",
-      message: "Referenced server, rank, permission, or actor does not exist.",
-    });
-  }
-  if (isPgErrorCode(error, PgErrorCode.CheckViolation)) {
-    throw new ValidationError({
-      code: "VALIDATION_ERROR",
-      message: "Invalid access policy or lockdown requirements.",
-    });
-  }
-  throw error;
 }

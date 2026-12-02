@@ -3,7 +3,7 @@ import { type Kysely, sql } from "kysely";
 import type { DB } from "@/db/types.js";
 import type { PaginatedResult } from "@/shared/pagination.schemas.js";
 import { PgErrorCode, isPgErrorCode } from "@/shared/db/pg-error.utils.js";
-import { loadActorSummaries } from "@/module/actor/actor-summary.js";
+import { loadActorSummaries } from "@/module/actor/persistence/actor-summary.js";
 import type {
   InsertPunishmentInput,
   ListPunishmentsInput,

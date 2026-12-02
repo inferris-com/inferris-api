@@ -1,13 +1,11 @@
-import { type Kysely, type Selectable, sql } from "kysely";
-import type { Actors, DB } from "@/db/types.js";
-import type {
-  ListActorsQuery,
-  SearchActorsQuery,
-  UpdateActorBody,
-} from "@/module/actor/actor.schemas.js";
+import type { DB } from "@/db/types.js";
 import type { PaginatedResult } from "@/shared/pagination.schemas.js";
+import { type Kysely, sql } from "kysely";
+import type { ActorPatch, ListActorsInput, SearchActorsInput } from "../actor.operations.js";
+import type { ActorRecord } from "../actor.records.js";
+import type { ActorRepository } from "../actor.repository.js";
 
-export class ActorPgRepository {
+export class ActorPgRepository implements ActorRepository {
   constructor(private readonly db: Kysely<DB>) {}
 
   async listActors({
@@ -15,7 +13,7 @@ export class ActorPgRepository {
     offset,
     name,
     type,
-  }: ListActorsQuery): Promise<PaginatedResult<Selectable<Actors>> | null> {
+  }: ListActorsInput): Promise<PaginatedResult<ActorRecord> | null> {
     return await this.db.transaction().execute(async (trx) => {
       const actors = await trx
         .selectFrom("actors")
@@ -42,7 +40,7 @@ export class ActorPgRepository {
     });
   }
 
-  async searchActors({ q, limit }: SearchActorsQuery) {
+  async searchActors({ q, limit }: SearchActorsInput) {
     const pattern = `%${q}%`;
     const prefixPattern = `${q}%`;
 
@@ -96,7 +94,7 @@ export class ActorPgRepository {
     });
   }
 
-  async updateActorById(id: string, input: UpdateActorBody) {
+  async updateActorById(id: string, input: ActorPatch) {
     return this.db.transaction().execute(async (trx) => {
       const actor = await trx
         .updateTable("actors")

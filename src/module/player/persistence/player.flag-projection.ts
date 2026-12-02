@@ -3,7 +3,7 @@ import { sql } from "kysely";
 /**
  * Relationally derived flags are owned by their source tables, not players.flags.
  * VANISHED is still an explicitly stored runtime toggle until a separate runtime
- * state source exists. Do not infer it from a session or staff rank.
+ * state source exists.
  */
 export const projectedFlagKeys = ["STAFF", "NICKED", "MUTED", "BANNED", "WATCHLISTED"] as const;
 
@@ -33,7 +33,6 @@ export function storedPlayerFlags(value: string) {
  * Select against a relation named players exposing id, actor_id, and flags.
  * The mask removes all managed bits
  * first (even inactive definitions), then projects currently true, active flags.
- * Other bits survive unchanged; absent definitions do not invent bit positions.
  */
 export function effectivePlayerFlags() {
   return sql<string>`

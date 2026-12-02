@@ -1,7 +1,7 @@
 import type { Punishment, PunishmentLiftedCause } from "@/db/types.js";
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import z from "zod";
-import { actorSummaryResponseSchema } from "@/module/actor/actor.response.types.js";
+import { actorSummaryResponseSchema } from "@/module/actor/actor.response-types.js";
 
 extendZodWithOpenApi(z);
 

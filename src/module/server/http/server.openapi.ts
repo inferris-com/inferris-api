@@ -1,18 +1,18 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 
 import {
-  userOrServiceSecurity,
   jsonBody,
   listResponse,
   noContentResponse,
   standardErrorResponses,
   successResponse,
+  userOrServiceSecurity,
 } from "@/openapi/openapi.helpers.js";
 import {
   accessResponseSchema,
   lockdownResponseSchema,
   serverResponseSchema,
-} from "@/module/server/server.response.types.js";
+} from "../server.response-types.js";
 import {
   createLockdownBodySchema,
   createServerBodySchema,
@@ -21,7 +21,7 @@ import {
   serverNameParamsSchema,
   updateLockdownBodySchema,
   updateServerBodySchema,
-} from "@/module/server/server.schemas.js";
+} from "./server.schemas.js";
 
 export function registerServerOpenApi(registry: OpenAPIRegistry) {
   registry.registerPath({

@@ -9,7 +9,7 @@ import {
   requireActor,
 } from "@/module/auth/auth.middleware.js";
 import type { AuthRepository } from "@/module/auth/auth.repository.js";
-import { authorizeListIdentities } from "@/module/actor/actor-summary.middleware.js";
+import { authorizeListIdentities } from "@/module/actor/http/actor-summary.middleware.js";
 import type { PunishmentService } from "../punishment.service.js";
 import {
   createPunishmentBodySchema,

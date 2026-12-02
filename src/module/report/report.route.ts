@@ -2,7 +2,7 @@ import { type RequestHandler, Router } from "express";
 import type { ParamsDictionary } from "express-serve-static-core";
 
 import { validateRequest } from "@/middleware/validation.js";
-import { authorizeListIdentities } from "@/module/actor/actor-summary.middleware.js";
+import { authorizeListIdentities } from "@/module/actor/http/actor-summary.middleware.js";
 import type { ApiListSuccess, ApiSuccess } from "@/shared/http/api-response.types.js";
 import { argusRoleRank, privilegedRoleRank } from "@/module/auth/auth.types.js";
 import {

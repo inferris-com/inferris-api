@@ -1,7 +1,7 @@
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import z from "zod";
 
-import { actorTypeSchema } from "@/module/actor/actor.schemas.js";
+import { actorTypeSchema } from "@/module/actor/http/actor.schemas.js";
 import { passwordSecurityCueSchema } from "@/module/argus/password-security/password-security.schemas.js";
 import {
   staffPrivilegeRoleSchema,

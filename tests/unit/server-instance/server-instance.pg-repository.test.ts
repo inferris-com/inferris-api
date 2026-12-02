@@ -1,9 +1,7 @@
+import type { ServerInstanceRow } from "@/module/server-instance/server-instance.records.js";
 import { describe, expect, test } from "@jest/globals";
 
-import {
-  ServerInstancePgRepository,
-  type ServerInstanceRow,
-} from "@/module/server-instance/server-instance.pg-repository.js";
+import { ServerInstancePgRepository } from "@/module/server-instance/persistence/server-instance.pg-repository.js";
 import { createRecordingDb } from "@tests/unit/test-db.js";
 
 const serverId = "00000000-0000-0000-0000-000000000001";
