@@ -9,6 +9,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-dev}:${POSTGRES_PASSWORD:-dev}@postgres:5432/${POSTGRES_DB:-devdb}
       REDIS_URL: redis://redis:6379
+      # Windows/WSL bind mounts may not forward filesystem change events, so this shall do for now.
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "500"
     ports:
       - "${API_PORT:-3000}:3000"
     volumes:

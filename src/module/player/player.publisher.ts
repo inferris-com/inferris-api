@@ -1,18 +1,21 @@
 import type { RedisClient } from "@/redis/index.js";
-import type { PlayerRankAssignmentResponse } from "@/module/player/player.response.types.js";
+import type {
+  PlayerBadgeAssignmentResponse,
+  PlayerRankAssignmentResponse,
+} from "@/module/player/player.response-types.js";
 import type { WatchlistEntryResponse } from "@/module/watchlist/watchlist.response-types.js";
 
 export const playerEventChannel = "player.events";
 
 export type PlayerEvent =
   | { event: "rank.assigned"; rank: PlayerRankAssignmentResponse }
-  | { event: "badge.assigned"; badge: PlayerRankAssignmentResponse }
-  | { event: "watchlist.created"; badge: WatchlistEntryResponse }
-  | { event: "rank.revoked" }
-  | { event: "badge.revoked" }
-  | { event: "watchlist.removed" };
+  | { event: "badge.assigned"; badge: PlayerBadgeAssignmentResponse }
+  | { event: "watchlist.created"; entry: WatchlistEntryResponse }
+  | { event: "rank.revoked"; playerId: string; groupKey: string; rankKey: string }
+  | { event: "badge.revoked"; playerId: string; badgeId: number }
+  | { event: "watchlist.removed"; subjectActorId: string };
 
-export class ReportPublisher {
+export class PlayerPublisher {
   constructor(private readonly redis: RedisClient) {}
 
   async publish(event: PlayerEvent): Promise<void> {

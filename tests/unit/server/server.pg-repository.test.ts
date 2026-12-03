@@ -1,6 +1,6 @@
 import { describe, expect, test } from "@jest/globals";
 
-import { ServerPgRepository } from "@/module/server/server.pg-repository.js";
+import { ServerPgRepository } from "@/module/server/persistence/server.pg-repository.js";
 import { createRecordingDb } from "@tests/unit/test-db.js";
 
 describe("ServerPgRepository", () => {
@@ -8,7 +8,7 @@ describe("ServerPgRepository", () => {
     const { db, queries } = createRecordingDb([{ rows: [] }, { rows: [] }, { rows: [] }]);
     const repo = new ServerPgRepository(db);
 
-    const expiredCount = await repo.expireInactiveServers("2000");
+    const expiredCount = await repo.sessions.expireInactiveServers("2000");
 
     expect(expiredCount).toBe(0);
     const cleanupNetworkQuery = queries.find((query) =>
@@ -45,7 +45,7 @@ describe("ServerPgRepository", () => {
     ]);
     const repo = new ServerPgRepository(db);
 
-    const expiredCount = await repo.expireInactiveServers("2000");
+    const expiredCount = await repo.sessions.expireInactiveServers("2000");
 
     expect(expiredCount).toBe(2);
     expect(

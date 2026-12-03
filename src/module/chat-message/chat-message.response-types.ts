@@ -1,7 +1,7 @@
 import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import z from "zod";
 
-import { actorSummaryResponseSchema } from "@/module/actor/actor.response.types.js";
+import { actorSummaryResponseSchema } from "@/module/actor/actor.response-types.js";
 
 extendZodWithOpenApi(z);
 
@@ -44,3 +44,13 @@ export const chatMessageListResponseSchema = z
 
 export type ChatMessageResponse = z.infer<typeof chatMessageResponseSchema>;
 export type ChatMessageListItemResponse = z.infer<typeof chatMessageListItemResponseSchema>;
+
+export type ChatMessageListResponse = {
+  data: ChatMessageListItemResponse[];
+  meta: {
+    count: number;
+    limit: number;
+    includePending: boolean;
+    nextCursor: string | null;
+  };
+};

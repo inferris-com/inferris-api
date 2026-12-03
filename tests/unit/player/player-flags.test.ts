@@ -1,3 +1,7 @@
+import {
+  updatePlayerBodySchema,
+  updatePlayerProfileBodySchema,
+} from "@/module/player/http/player.schemas.js";
 import { describe, expect, test } from "@jest/globals";
 
 import {
@@ -11,6 +15,7 @@ import {
 const definitions: PlayerFlagDefinition[] = [
   {
     flag_key: "STAFF",
+    source: "derived",
     bit_position: 0,
     label: "Staff",
     description: null,
@@ -20,6 +25,7 @@ const definitions: PlayerFlagDefinition[] = [
   },
   {
     flag_key: "VANISHED",
+    source: "assigned",
     bit_position: 1,
     label: "Vanished",
     description: null,
@@ -29,6 +35,7 @@ const definitions: PlayerFlagDefinition[] = [
   },
   {
     flag_key: "ARGUS_ACCESS",
+    source: "derived",
     bit_position: 20,
     label: "Argus Access",
     description: null,
@@ -55,7 +62,10 @@ describe("player flags", () => {
 
     expect(response.value).toBe("3");
     expect(response.binary).toBe("0b11");
-    expect(response.flags.map((flag) => flag.key)).toEqual(["STAFF", "VANISHED"]);
+    expect(response.flags.map((flag) => [flag.key, flag.source])).toEqual([
+      ["STAFF", "derived"],
+      ["VANISHED", "assigned"],
+    ]);
   });
 
   test("encodePlayerFlags rejects unknown flag keys", () => {
@@ -67,5 +77,21 @@ describe("player flags", () => {
       expect(error).toBeInstanceOf(UnknownPlayerFlagError);
       expect((error as UnknownPlayerFlagError).flagKey).toBe("MISSING");
     }
+  });
+});
+
+describe("player flag and profile request boundaries", () => {
+  test("flag masks must fit non-negative PostgreSQL bigint", () => {
+    expect(updatePlayerBodySchema.safeParse({ flags: "9223372036854775807" }).success).toBe(true);
+    for (const flags of ["-1", "9223372036854775808", "NaN"]) {
+      expect(updatePlayerBodySchema.safeParse({ flags }).success).toBe(false);
+    }
+  });
+
+  test("unsupported preferences alone cannot produce an empty profile update", () => {
+    expect(updatePlayerProfileBodySchema.safeParse({ preferences: [] }).success).toBe(false);
+    expect(updatePlayerProfileBodySchema.safeParse({ preferences: [], bio: null }).success).toBe(
+      true,
+    );
   });
 });

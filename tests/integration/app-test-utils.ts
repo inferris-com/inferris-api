@@ -126,6 +126,7 @@ export type TestDependencies = Omit<AppDependencies, "authRepository" | "service
       listPlayers: AsyncMock;
       searchPlayers: AsyncMock;
       listFlagDefinitions: AsyncMock;
+      setFlagAssignment: AsyncMock;
       encodeFlags: AsyncMock;
       decodeFlags: AsyncMock;
       getPlayer: AsyncMock;
@@ -511,6 +512,7 @@ export function createTestDependencies(): TestDependencies {
         listPlayers: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         searchPlayers: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         listFlagDefinitions: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        setFlagAssignment: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         encodeFlags: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         decodeFlags: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         getPlayer: jest.fn<(...args: unknown[]) => Promise<unknown>>(),

@@ -105,3 +105,20 @@ function setRequestInput(req: RequestInputCarrier, input: RequestInput, value: u
     writable: true,
   });
 }
+
+// Express cannot express that one middleware changes the types seen by the next.
+// Keep the erasure at this boundary; the handler is inferred from the schemas.
+export function validatedRoute<Schemas extends RequestValidationSchemas>(
+  schemas: Schemas,
+  handler: RequestHandler<
+    InferParams<Schemas["params"]>,
+    unknown,
+    InferSchema<Schemas["body"]>,
+    InferQuery<Schemas["query"]>
+  >,
+): [RequestHandler, RequestHandler] {
+  return [
+    validateRequest(schemas) as unknown as RequestHandler,
+    handler as unknown as RequestHandler,
+  ];
+}

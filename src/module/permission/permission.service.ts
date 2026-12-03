@@ -9,7 +9,7 @@ import {
   PermissionKeyNotFoundError,
   PermissionRuleNotFoundError,
 } from "@/module/permission/permission.errors.js";
-import { RankNotFoundError } from "@/module/player/player.errors.js";
+import { RankNotFoundError } from "@/module/rank/rank.errors.js";
 import {
   toPermissionNodeResponse,
   toPermissionRuleResponse,

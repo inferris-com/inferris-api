@@ -3,6 +3,28 @@ import { describe, expect, test } from "@jest/globals";
 import { createTestApp, ids } from "@tests/integration/app-test-utils.js";
 
 describe("player routes", () => {
+  test("PUT and DELETE player flag assignments require write access and pass the requested state", async () => {
+    const { dependencies, request } = createTestApp();
+    const path = `/players/${ids.player}/flags/VANISHED`;
+    const denied = await request.put(path).set("Authorization", "Bearer moderator-token");
+    expect(denied.status).toBe(403);
+    expect(dependencies.services.player.setFlagAssignment).not.toHaveBeenCalled();
+    const assigned = await request.put(path).set("Authorization", "Bearer admin-token");
+    expect(assigned.status).toBe(204);
+    expect(dependencies.services.player.setFlagAssignment).toHaveBeenLastCalledWith(
+      ids.player,
+      "VANISHED",
+      true,
+    );
+    const removed = await request.delete(path).set("Authorization", "Bearer admin-token");
+    expect(removed.status).toBe(204);
+    expect(dependencies.services.player.setFlagAssignment).toHaveBeenLastCalledWith(
+      ids.player,
+      "VANISHED",
+      false,
+    );
+  });
+
   test("GET /players returns list envelopes and parsed query defaults", async () => {
     const { dependencies, request } = createTestApp();
     dependencies.services.player.listPlayers.mockResolvedValue([

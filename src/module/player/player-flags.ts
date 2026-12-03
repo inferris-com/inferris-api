@@ -1,30 +1,19 @@
 import type { Selectable } from "kysely";
 
 import type { PlayerFlagDefinitions } from "@/db/types.js";
+import type {
+  PlayerFlagDefinitionResponse,
+  PlayerFlagBitmaskResponse,
+} from "./player.response-types.js";
 
 export type PlayerFlagDefinition = Selectable<PlayerFlagDefinitions>;
-
-export type PlayerFlagDefinitionResponse = {
-  key: string;
-  bitPosition: number;
-  bitValue: string;
-  label: string;
-  description: string | null;
-  isActive: boolean;
-};
-
-export type PlayerFlagBitmaskResponse = {
-  value: string;
-  binary: string;
-  flags: PlayerFlagDefinitionResponse[];
-  unknownBits: string[];
-};
 
 export function toPlayerFlagDefinitionResponse(
   definition: PlayerFlagDefinition,
 ): PlayerFlagDefinitionResponse {
   return {
     key: definition.flag_key,
+    source: definition.source,
     bitPosition: definition.bit_position,
     bitValue: bitValueFor(definition.bit_position).toString(),
     label: definition.label,

@@ -1,20 +1,17 @@
+import { BadgeNotFoundError } from "@/module/badge/badge.errors.js";
+import { RankNotFoundError } from "@/module/rank/rank.errors.js";
 import {
-  BadgeNotFoundError,
   PlayerAlreadyExistsError,
   PlayerNicknameConflictError,
   PlayerNicknameNotFoundError,
   PlayerNotFoundError,
-  PlayerUsernameConflictError,
-  RankNotFoundError,
-} from "@/module/player/player.errors.js";
+} from "./player.errors.js";
 import {
   encodePlayerFlags,
   toBitmaskResponse,
   toPlayerFlagDefinitionResponse,
   UnknownPlayerFlagError,
-  type PlayerFlagBitmaskResponse,
-  type PlayerFlagDefinitionResponse,
-} from "@/module/player/player-flags.js";
+} from "./player-flags.js";
 import {
   toPlayerBadgeAssignmentResponse,
   toPlayerNicknameResponse,
@@ -23,42 +20,38 @@ import {
   toPlayerResponse,
   toPlayerSearchResultResponse,
   toPlayerSummaryResponse,
-} from "@/module/player/player.mapper.js";
+} from "./player.mapper.js";
 import type {
   PlayerBadgeAssignmentResponse,
+  PlayerFlagBitmaskResponse,
+  PlayerFlagDefinitionResponse,
   PlayerNicknameResponse,
   PlayerProfileResponse,
   PlayerRankAssignmentResponse,
   PlayerResponse,
   PlayerSearchResultResponse,
   PlayerSummaryResponse,
-} from "@/module/player/player.response.types.js";
+} from "./player.response-types.js";
 import type {
-  CreatePlayerBody,
-  CreatePlayerBadgeAssignmentBody,
-  AssignPlayerNicknameBody,
-  DecodePlayerFlagsQuery,
-  EncodePlayerFlagsQuery,
-  ListPlayersQuery,
-  ListPlayerFlagDefinitionsQuery,
-  ReplaceRankAssignmentInput,
-  SearchPlayersQuery,
-  UpdatePlayerBody,
-  UpdateProfileBody,
-} from "@/module/player/player.schemas.js";
-import type {
+  CreatePlayerInput,
+  AssignNicknameInput,
+  ProfilePatch,
+  AssignBadgeInput,
+  ListPlayersInput,
   MinecraftPlayerIdentityInput,
-  PlayerRepository,
-} from "@/module/player/player.repository.js";
-import { ValidationError } from "@/error/app-error.js";
-import { isPgErrorCode, PgErrorCode } from "@/shared/db/pg-error.utils.js";
+  ReplaceRankAssignmentInput,
+  SearchPlayersInput,
+  PlayerPatch,
+} from "./player.operations.js";
+import type { PlayerRepository } from "./player.repository.js";
+import { NotFoundError, ValidationError } from "@/error/app-error.js";
 
 export class PlayerService {
   constructor(private readonly repository: PlayerRepository) {}
 
   // Player identity
   async ensureMinecraftPlayerIdentity(input: MinecraftPlayerIdentityInput) {
-    return this.repository.ensureMinecraftPlayerIdentity(input).catch(rethrowIdentityConflict);
+    return this.repository.ensureMinecraftPlayerIdentity(input);
   }
 
   async getPlayerIdentityByMojangId(mojangId: string) {
@@ -66,12 +59,12 @@ export class PlayerService {
   }
 
   // Player management
-  async listPlayers(query: ListPlayersQuery): Promise<PlayerSummaryResponse[]> {
+  async listPlayers(query: ListPlayersInput): Promise<PlayerSummaryResponse[]> {
     const players = await this.repository.listPlayers(query);
     return players.map(toPlayerSummaryResponse);
   }
 
-  async searchPlayers(query: SearchPlayersQuery): Promise<PlayerSearchResultResponse[]> {
+  async searchPlayers(query: SearchPlayersInput): Promise<PlayerSearchResultResponse[]> {
     const players = await this.repository.searchPlayers(query);
     return players.map(toPlayerSearchResultResponse);
   }
@@ -96,8 +89,8 @@ export class PlayerService {
     return this.getPlayer(identity.id);
   }
 
-  async createPlayer(input: CreatePlayerBody): Promise<PlayerResponse> {
-    const result = await this.repository.createPlayer(input).catch(rethrowIdentityConflict);
+  async createPlayer(input: CreatePlayerInput): Promise<PlayerResponse> {
+    const result = await this.repository.createPlayer(input);
 
     if (result.status === "player_exists") {
       throw new PlayerAlreadyExistsError(input.mojangId);
@@ -106,8 +99,8 @@ export class PlayerService {
     return toPlayerResponse(result.player);
   }
 
-  async updatePlayer(id: string, input: UpdatePlayerBody): Promise<PlayerResponse> {
-    const player = await this.repository.updatePlayer(id, input).catch(rethrowIdentityConflict);
+  async updatePlayer(id: string, input: PlayerPatch): Promise<PlayerResponse> {
+    const player = await this.repository.updatePlayer(id, input);
 
     if (!player) {
       throw new PlayerNotFoundError(id);
@@ -126,7 +119,7 @@ export class PlayerService {
 
   // Player profiles
   async getProfile(playerId: string): Promise<PlayerProfileResponse> {
-    const player = await this.repository.findProfileByPlayerId(playerId);
+    const player = await this.repository.profiles.find(playerId);
 
     if (!player) {
       throw new PlayerNotFoundError(playerId);
@@ -135,8 +128,8 @@ export class PlayerService {
     return toPlayerProfileResponse(player);
   }
 
-  async updateProfile(id: string, input: UpdateProfileBody): Promise<PlayerProfileResponse> {
-    const player = await this.repository.updateProfile(id, input);
+  async updateProfile(id: string, input: ProfilePatch): Promise<PlayerProfileResponse> {
+    const player = await this.repository.profiles.update(id, input);
 
     if (!player) {
       throw new PlayerNotFoundError(id);
@@ -145,15 +138,41 @@ export class PlayerService {
   }
 
   // Player flags
-  async listFlagDefinitions(
-    query: ListPlayerFlagDefinitionsQuery,
-  ): Promise<PlayerFlagDefinitionResponse[]> {
+  async listFlagDefinitions(query: {
+    includeInactive: boolean;
+  }): Promise<PlayerFlagDefinitionResponse[]> {
     const definitions = await this.repository.listFlagDefinitions(query.includeInactive);
 
     return definitions.map(toPlayerFlagDefinitionResponse);
   }
 
-  async encodeFlags(query: EncodePlayerFlagsQuery): Promise<PlayerFlagBitmaskResponse> {
+  async setFlagAssignment(playerId: string, flagKey: string, assigned: boolean): Promise<void> {
+    const key = flagKey.trim().toUpperCase();
+    const result = await this.repository.setFlagAssignment(playerId, key, assigned);
+    if (result === "player_not_found") throw new PlayerNotFoundError(playerId);
+    if (result === "flag_not_found") {
+      throw new NotFoundError({
+        code: "PLAYER_FLAG_NOT_FOUND",
+        message: "Player flag definition not found.",
+        details: { flagKey: key },
+      });
+    }
+    if (result === "flag_derived" || result === "flag_inactive") {
+      throw new ValidationError({
+        code: result === "flag_derived" ? "PLAYER_FLAG_DERIVED" : "PLAYER_FLAG_INACTIVE",
+        message:
+          result === "flag_derived"
+            ? "Derived flags cannot be explicitly assigned or removed."
+            : "Inactive flags cannot be assigned.",
+        details: { flagKey: key },
+      });
+    }
+  }
+
+  async encodeFlags(query: {
+    includeInactive: boolean;
+    flags: string[];
+  }): Promise<PlayerFlagBitmaskResponse> {
     const definitions = await this.repository.listFlagDefinitions(query.includeInactive);
 
     try {
@@ -174,7 +193,10 @@ export class PlayerService {
     }
   }
 
-  async decodeFlags(query: DecodePlayerFlagsQuery): Promise<PlayerFlagBitmaskResponse> {
+  async decodeFlags(query: {
+    includeInactive: boolean;
+    value: string;
+  }): Promise<PlayerFlagBitmaskResponse> {
     const definitions = await this.repository.listFlagDefinitions(query.includeInactive);
 
     return toBitmaskResponse(definitions, BigInt(query.value));
@@ -187,7 +209,7 @@ export class PlayerService {
     rankKey: string,
     input: ReplaceRankAssignmentInput,
   ): Promise<PlayerRankAssignmentResponse> {
-    const assignment = await this.repository.replaceRankAssignment(
+    const assignment = await this.repository.assignments.replaceRank(
       playerId,
       groupKey,
       rankKey,
@@ -202,16 +224,23 @@ export class PlayerService {
   }
 
   async deleteRankAssignment(playerId: string, groupKey: string, rankKey: string): Promise<void> {
-    const deleted = await this.repository.deleteRankAssignment(playerId, groupKey, rankKey);
+    const result = await this.repository.assignments.deleteRank(playerId, groupKey, rankKey);
 
-    if (!deleted) {
+    if (result === "player_not_found") {
       throw new PlayerNotFoundError(playerId);
+    }
+    if (result === "assignment_not_found") {
+      throw new NotFoundError({
+        code: "PLAYER_RANK_ASSIGNMENT_NOT_FOUND",
+        message: "Player rank assignment not found.",
+        details: { playerId, groupKey, rankKey },
+      });
     }
   }
 
   // Badge assignments
   async listBadgeAssignments(playerId: string): Promise<PlayerBadgeAssignmentResponse[]> {
-    const badges = await this.repository.listBadgeAssignments(playerId);
+    const badges = await this.repository.assignments.listBadges(playerId);
 
     if (!badges) {
       throw new PlayerNotFoundError(playerId);
@@ -222,9 +251,9 @@ export class PlayerService {
 
   async createBadgeAssignment(
     playerId: string,
-    input: CreatePlayerBadgeAssignmentBody,
+    input: AssignBadgeInput,
   ): Promise<PlayerBadgeAssignmentResponse> {
-    const result = await this.repository.createBadgeAssignment(playerId, input);
+    const result = await this.repository.assignments.assignBadge(playerId, input);
 
     if (result.status === "player_not_found") {
       throw new PlayerNotFoundError(playerId);
@@ -238,7 +267,7 @@ export class PlayerService {
   }
 
   async deleteBadgeAssignment(playerId: string, badgeId: number): Promise<void> {
-    const result = await this.repository.deleteBadgeAssignment(playerId, badgeId);
+    const result = await this.repository.assignments.deleteBadge(playerId, badgeId);
 
     if (result.status === "player_not_found") {
       throw new PlayerNotFoundError(playerId);
@@ -251,7 +280,7 @@ export class PlayerService {
 
   // Nicknames
   async listNicknames(playerId: string): Promise<PlayerNicknameResponse[]> {
-    const nicknames = await this.repository.listNicknames(playerId);
+    const nicknames = await this.repository.nicknames.list(playerId);
 
     if (!nicknames) {
       throw new PlayerNotFoundError(playerId);
@@ -262,13 +291,9 @@ export class PlayerService {
 
   async assignNickname(
     playerId: string,
-    input: AssignPlayerNicknameBody,
+    input: AssignNicknameInput,
   ): Promise<PlayerNicknameResponse> {
-    const result = await this.repository.assignNickname(playerId, {
-      nickname: input.nickname,
-      coverRankKey: input.coverRankKey ?? null,
-      meta: input.meta,
-    });
+    const result = await this.repository.nicknames.assign(playerId, input);
 
     if (result.status === "player_not_found") {
       throw new PlayerNotFoundError(playerId);
@@ -289,7 +314,7 @@ export class PlayerService {
     playerId: string,
     revokedByActorId: string,
   ): Promise<PlayerNicknameResponse> {
-    const result = await this.repository.revokeActiveNickname(playerId, revokedByActorId);
+    const result = await this.repository.nicknames.revoke(playerId, revokedByActorId);
 
     if (result.status === "player_not_found") {
       throw new PlayerNotFoundError(playerId);
@@ -301,14 +326,4 @@ export class PlayerService {
 
     return toPlayerNicknameResponse(result.nickname);
   }
-}
-
-function rethrowIdentityConflict(error: unknown): never {
-  if (
-    isPgErrorCode(error, PgErrorCode.UniqueViolation) &&
-    error.constraint === "players_username_key"
-  ) {
-    throw new PlayerUsernameConflictError();
-  }
-  throw error;
 }

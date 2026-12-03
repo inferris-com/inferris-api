@@ -1,7 +1,7 @@
 import { registerIssuesOpenApi } from "@/module/issues/issues.openapi.js";
 import { OpenApiGeneratorV31, OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 
-import { registerActorOpenApi } from "@/module/actor/actor.openapi.js";
+import { registerActorOpenApi } from "@/module/actor/http/actor.openapi.js";
 import { registerAccountOpenApi } from "@/module/argus/account/account.openapi.js";
 import { registerArgusAlertOpenApi } from "@/module/argus/alert/argus-alert.openapi.js";
 import { registerArgusDmOpenApi } from "@/module/argus/direct-messages/argus-dm.openapi.js";
@@ -9,18 +9,18 @@ import { registerArgusUserOpenApi } from "@/module/argus/argus-user/argus-user.o
 import { registerAuthOpenApi } from "@/module/auth/auth.openapi.js";
 import { registerAuditLogOpenApi } from "@/module/audit-log/audit-log.openapi.js";
 import { registerBadgeOpenApi } from "@/module/badge/badge.openapi.js";
-import { registerChatMessageOpenApi } from "@/module/chat-message/chat-message.openapi.js";
+import { registerChatMessageOpenApi } from "@/module/chat-message/http/chat-message.openapi.js";
 import { registerGroupOpenApi } from "@/module/group/group.openapi.js";
 import { registerMetricsOpenApi } from "@/module/metrics/metrics.openapi.js";
 import { registerModCaseOpenApi } from "@/module/mod-case/mod-case.openapi.js";
 import { registerPermissionOpenApi } from "@/module/permission/permission.openapi.js";
 import { registerPlayerSessionOpenApi } from "@/module/player-session/player-session.openapi.js";
-import { registerPlayerOpenApi } from "@/module/player/player.openapi.js";
-import { registerPunishmentOpenApi } from "@/module/punishment/punishment.openapi.js";
+import { registerPlayerOpenApi } from "@/module/player/http/player.openapi.js";
+import { registerPunishmentOpenApi } from "@/module/punishment/http/punishment.openapi.js";
 import { registerRankOpenApi } from "@/module/rank/rank.openapi.js";
 import { registerReportOpenApi } from "@/module/report/report.openapi.js";
-import { registerServerInstanceOpenApi } from "@/module/server-instance/server-instance.openapi.js";
-import { registerServerOpenApi } from "@/module/server/server.openapi.js";
+import { registerServerInstanceOpenApi } from "@/module/server-instance/http/server-instance.openapi.js";
+import { registerServerOpenApi } from "@/module/server/http/server.openapi.js";
 import { registerStaffPrivilegeOpenApi } from "@/module/staff-privilege/staff-privilege.openapi.js";
 import { registerWatchlistOpenApi } from "@/module/watchlist/watchlist.openapi.js";
 

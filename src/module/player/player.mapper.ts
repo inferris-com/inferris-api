@@ -7,7 +7,7 @@ import type {
   PlayerRankRow,
   PlayerSearchRecord,
   PlayerSummaryRecord,
-} from "@/module/player/player.repository.js";
+} from "./player.records.js";
 import type {
   PlayerBadgeAssignmentResponse,
   PlayerNicknameResponse,
@@ -16,7 +16,7 @@ import type {
   PlayerResponse,
   PlayerSearchResultResponse,
   PlayerSummaryResponse,
-} from "@/module/player/player.response.types.js";
+} from "./player.response-types.js";
 
 export function toPlayerSummaryResponse(row: PlayerSummaryRecord): PlayerSummaryResponse {
   return {
@@ -44,13 +44,7 @@ export function toPlayerResponse(input: PlayerDetailsRecord): PlayerResponse {
   const { player, profile, rankAssignments, badgeAssignments } = input;
 
   return {
-    id: player.id,
-    mojangId: player.mojang_id,
-    actorId: player.actor_id,
-    username: player.username,
-    flags: int8ToString(player.flags),
-    orbs: int8ToString(player.orbs),
-    chatChannel: player.active_channel_key,
+    ...toPlayerSummaryResponse(player),
 
     profile: profile
       ? {
@@ -69,7 +63,7 @@ export function toPlayerResponse(input: PlayerDetailsRecord): PlayerResponse {
       rankKey: assignment.rank_key,
     })),
 
-    createdAtMs: player.created_at_ms,
+    createdAtMs: int8ToString(player.created_at_ms),
     lastSeenAtMs: int8ToStringOrNull(player.last_seen_at_ms),
     lastServerId: player.last_server_id,
   };

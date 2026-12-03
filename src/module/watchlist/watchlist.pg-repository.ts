@@ -95,7 +95,7 @@ export class WatchlistPgRepository {
 
   async addEntry(input: AddWatchlistInput): Promise<WatchlistEntryRecord> {
     return this.db.transaction().execute(async (trx) => {
-      await clearExpiredEntriesForActor(trx, input.subjectActorId);
+      await clearExpiredEntriesForActor(trx, input.subjectActorId, input.addedByActorId);
 
       const existing = await trx
         .selectFrom("actor_watchlist_entries")
@@ -136,7 +136,6 @@ export class WatchlistPgRepository {
             .returning("id")
             .executeTakeFirstOrThrow();
 
-      await setWatchlistedFlag(trx, input.subjectActorId, true);
       return loadEntryById(trx, row.id);
     });
   }
@@ -155,7 +154,6 @@ export class WatchlistPgRepository {
         .returning("id")
         .executeTakeFirst();
 
-      await setWatchlistedFlag(trx, input.subjectActorId, false);
       return row ? loadEntryById(trx, row.id) : null;
     });
   }
@@ -235,10 +233,15 @@ async function loadEntryById(db: Kysely<DB>, id: number): Promise<WatchlistEntry
     .executeTakeFirstOrThrow();
 }
 
-async function clearExpiredEntriesForActor(db: Kysely<DB>, subjectActorId: string): Promise<void> {
+async function clearExpiredEntriesForActor(
+  db: Kysely<DB>,
+  subjectActorId: string,
+  clearedByActorId: string,
+): Promise<void> {
   await db
     .updateTable("actor_watchlist_entries")
     .set({
+      cleared_by_actor_id: clearedByActorId,
       cleared_at_ms: sql`get_unix_ms ()`,
       updated_at_ms: sql`get_unix_ms ()`,
     })
@@ -246,40 +249,5 @@ async function clearExpiredEntriesForActor(db: Kysely<DB>, subjectActorId: strin
     .where("cleared_at_ms", "is", null)
     .where("expires_at_ms", "is not", null)
     .where("expires_at_ms", "<=", sql<string>`get_unix_ms ()`)
-    .execute();
-}
-
-async function setWatchlistedFlag(
-  db: Kysely<DB>,
-  subjectActorId: string,
-  enabled: boolean,
-): Promise<void> {
-  const flag = await db
-    .selectFrom("player_flag_definitions")
-    .select("bit_position")
-    .where("flag_key", "=", "WATCHLISTED")
-    .executeTakeFirst();
-
-  if (!flag) {
-    return;
-  }
-
-  const bit = 1n << BigInt(flag.bit_position);
-  await db
-    .updateTable("players")
-    .set({
-      flags: enabled
-        ? sql`
-            (
-              players.flags | ${bit.toString()}::bigint
-            )
-          `
-        : sql`
-            (
-              players.flags & ~ ${bit.toString()}::bigint
-            )
-          `,
-    })
-    .where((eb) => eb("players.actor_id", "=", subjectActorId))
     .execute();
 }

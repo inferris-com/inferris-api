@@ -659,6 +659,7 @@ components:
           type: "string"
         flags:
           type: "string"
+          description: "Effective bitmask of active assigned and derived player flags."
         orbs:
           type: "string"
         chatChannel:
@@ -700,6 +701,11 @@ components:
       properties:
         key:
           type: "string"
+        source:
+          type: "string"
+          enum:
+            - "assigned"
+            - "derived"
         bitPosition:
           type: "integer"
         bitValue:
@@ -714,6 +720,7 @@ components:
           type: "boolean"
       required:
         - "key"
+        - "source"
         - "bitPosition"
         - "bitValue"
         - "label"
@@ -755,6 +762,7 @@ components:
           type: "string"
         flags:
           type: "string"
+          description: "Effective bitmask of active assigned and derived player flags."
         orbs:
           type: "string"
         chatChannel:
@@ -5678,7 +5686,8 @@ paths:
                   pattern: "^[a-zA-Z0-9_]+$"
                 flags:
                   type: "string"
-                  pattern: "^-?\\d+$"
+                  pattern: "^\\d+$"
+                  description: "Legacy assignment mask. Only active assigned flag definitions are accepted; derived and unknown bits are ignored."
                 orbs:
                   type: "string"
                   pattern: "^-?\\d+$"
@@ -5958,7 +5967,7 @@ paths:
       parameters:
         - schema:
             type: "string"
-            pattern: "^-?\\d+$"
+            pattern: "^\\d+$"
           required: true
           name: "value"
           in: "query"
@@ -6142,7 +6151,8 @@ paths:
                   pattern: "^[a-zA-Z0-9_]+$"
                 flags:
                   type: "string"
-                  pattern: "^-?\\d+$"
+                  pattern: "^\\d+$"
+                  description: "Legacy replacement of active assigned flags. Prefer individual flag assignment endpoints; derived and unknown bits are ignored."
                 orbs:
                   type: "string"
                   pattern: "^-?\\d+$"
@@ -6632,6 +6642,109 @@ paths:
                     "$ref": "#/components/schemas/PlayerNicknameResponse"
                 required:
                   - "data"
+        "400":
+          description: "Bad request"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: "Unauthorized"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: "Forbidden"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: "Not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+  "/players/{playerId}/flags/{flagKey}":
+    put:
+      tags:
+        - "Players"
+      security:
+        - bearerAuth:
+            []
+        - apiKeyAuth:
+            []
+      summary: "Assign an active player flag"
+      description: "Idempotent. Only active assigned definitions can be explicitly assigned."
+      operationId: "assignPlayerFlag"
+      parameters:
+        - schema:
+            type: "string"
+          required: true
+          name: "playerId"
+          in: "path"
+        - schema:
+            type: "string"
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: "flagKey"
+          in: "path"
+      responses:
+        "204":
+          description: "No content"
+        "400":
+          description: "Bad request"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: "Unauthorized"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: "Forbidden"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: "Not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+    delete:
+      tags:
+        - "Players"
+      security:
+        - bearerAuth:
+            []
+        - apiKeyAuth:
+            []
+      summary: "Remove a player flag assignment"
+      description: "Idempotent. Removes an explicit assignment, including inactive definitions; derived flags cannot be removed."
+      operationId: "removePlayerFlagAssignment"
+      parameters:
+        - schema:
+            type: "string"
+          required: true
+          name: "playerId"
+          in: "path"
+        - schema:
+            type: "string"
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: "flagKey"
+          in: "path"
+      responses:
+        "204":
+          description: "No content"
         "400":
           description: "Bad request"
           content:

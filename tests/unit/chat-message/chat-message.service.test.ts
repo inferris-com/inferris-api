@@ -1,12 +1,10 @@
+import { mergeChatMessages } from "@/module/chat-message/chat-message.pagination.js";
 import { expect, jest, test } from "@jest/globals";
 
-import {
-  ChatMessageService,
-  mergeChatMessages,
-} from "@/module/chat-message/chat-message.service.js";
-import type { ChatMessagePgRepository } from "@/module/chat-message/chat-message.pg-repository.js";
-import type { ChatMessageRedisBuffer } from "@/module/chat-message/chat-message.redis-buffer.js";
-import type { ChatMessageRecord } from "@/module/chat-message/chat-message.types.js";
+import { ChatMessageService } from "@/module/chat-message/chat-message.service.js";
+import type { ChatMessageRepository } from "@/module/chat-message/chat-message.repository.js";
+import type { ChatMessageBuffer } from "@/module/chat-message/chat-message.buffer.js";
+import type { ChatMessageRecord } from "@/module/chat-message/chat-message.records.js";
 
 function message(
   input: Partial<ChatMessageRecord> & Pick<ChatMessageRecord, "id">,
@@ -70,10 +68,10 @@ test("listMessages returns a stable next cursor for full pages", async () => {
   });
   const repo = {
     listMessages: jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue([row]),
-  } as unknown as ChatMessagePgRepository;
+  } as unknown as ChatMessageRepository;
   const buffer = {
     listPendingMessages: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-  } as unknown as ChatMessageRedisBuffer;
+  } as unknown as ChatMessageBuffer;
   const service = new ChatMessageService(repo, buffer);
 
   const result = await service.listMessages({ limit: 1, includePending: false });
@@ -93,10 +91,10 @@ test("listMessages decodes stable cursors into repository filters", async () => 
     .mockResolvedValueOnce([]);
   const repo = {
     listMessages,
-  } as unknown as ChatMessagePgRepository;
+  } as unknown as ChatMessageRepository;
   const buffer = {
     listPendingMessages: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-  } as unknown as ChatMessageRedisBuffer;
+  } as unknown as ChatMessageBuffer;
   const service = new ChatMessageService(repo, buffer);
 
   const firstPage = await service.listMessages({ limit: 1, includePending: false });
@@ -143,10 +141,10 @@ test("listMessages expands page identities in one repository lookup", async () =
       ],
     ]),
   );
-  const repo = { listMessages, loadActorSummaries } as unknown as ChatMessagePgRepository;
+  const repo = { listMessages, loadActorSummaries } as unknown as ChatMessageRepository;
   const buffer = {
     listPendingMessages: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-  } as unknown as ChatMessageRedisBuffer;
+  } as unknown as ChatMessageBuffer;
   const service = new ChatMessageService(repo, buffer);
 
   const result = await service.listMessages({

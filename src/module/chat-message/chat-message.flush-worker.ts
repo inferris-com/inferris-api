@@ -1,8 +1,8 @@
 import { config } from "@/config.js";
 import { logger } from "@/logger.js";
 import type { RedisClient } from "@/redis/index.js";
-import type { ChatMessagePgRepository } from "@/module/chat-message/chat-message.pg-repository.js";
-import type { ChatMessageRedisBuffer } from "@/module/chat-message/chat-message.redis-buffer.js";
+import type { ChatMessageBuffer } from "./chat-message.buffer.js";
+import type { ChatMessageRepository } from "./chat-message.repository.js";
 
 const consumerGroup = "chat-pg-writers";
 const consumerName = `${config.name}-${process.pid}`;
@@ -18,8 +18,11 @@ export class ChatMessageFlushWorker {
 
   constructor(
     private readonly redis: RedisClient,
-    private readonly buffer: ChatMessageRedisBuffer,
-    private readonly repo: ChatMessagePgRepository,
+    private readonly buffer: Pick<
+      ChatMessageBuffer,
+      "streamKey" | "getBufferedMessages" | "cleanup" | "ack"
+    >,
+    private readonly repo: Pick<ChatMessageRepository, "insertMany">,
   ) {}
 
   start(): void {
