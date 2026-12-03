@@ -122,6 +122,11 @@ export type TestDependencies = Omit<AppDependencies, "authRepository" | "service
       createPermissionNode: AsyncMock;
       replacePermissionRule: AsyncMock;
     };
+    friendship: {
+      list: AsyncMock;
+      get: AsyncMock;
+      mutate: AsyncMock;
+    };
     player: {
       listPlayers: AsyncMock;
       searchPlayers: AsyncMock;
@@ -374,6 +379,22 @@ function testAuthenticate(): RequestHandler {
       return;
     }
 
+    if (
+      authorization === "ApiKey friendship-read-token" ||
+      authorization === "ApiKey friendship-write-token"
+    ) {
+      req.auth = {
+        ...structuredClone(serverApiKeyAuth),
+        apiKey: {
+          id: "friendship-test-key",
+          scopes: [authorization.includes("read") ? "friends:read" : "friends:write"],
+          isSuperKey: false,
+        },
+      };
+      next();
+      return;
+    }
+
     if (authorization === "ApiKey read-only-token") {
       req.auth = structuredClone(readOnlyApiKeyAuth);
       next();
@@ -509,6 +530,11 @@ export function createTestDependencies(): TestDependencies {
         findPermissionRuleByMinRank: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         createPermissionNode: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         replacePermissionRule: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      },
+      friendship: {
+        list: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        get: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        mutate: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       },
       player: {
         listPlayers: jest.fn<(...args: unknown[]) => Promise<unknown>>(),

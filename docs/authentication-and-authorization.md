@@ -322,6 +322,8 @@ The following matrix summarizes the policy declarations currently used by router
 | Players       | Write players                         | `players:write`             | `moderator` | none            |
 | Players       | Manage player staff state             | `players:write`             | `moderator` | `moderator`     |
 | Players       | Administer players                    | `players:write`             | `admin`     | `administrator` |
+| Friends       | Read friendships                      | `friends:read`              | none        | none            |
+| Friends       | Mutate friendships                    | `friends:write`             | none        | none            |
 | Punishments   | Read punishments                      | `moderation:read`           | `moderator` | `moderator`     |
 | Punishments   | Write punishments                     | `moderation:write`          | `moderator` | `moderator`     |
 | Reports       | Submit reports                        | `moderation:write`          | none        | none            |
@@ -373,3 +375,5 @@ Redis keys:
 8. Update the endpoint's OpenAPI registration and run `npm run generate:openapi`.
 9. If changing database-backed auth structures, edit migrations/seeds and regenerate Kysely types
    through the project database sync flow rather than editing `src/db/types.ts` directly.
+
+Friendship routes additionally permit an authenticated Minecraft session to act only for its own internal player ID, including when a service API key accompanies the session. Dedicated friendship scopes authorize trusted service API keys without a player session.

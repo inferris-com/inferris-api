@@ -1,3 +1,4 @@
+import { registerFriendshipOpenApi } from "@/module/friendship/http/friendship.openapi.js";
 import { registerIssuesOpenApi } from "@/module/issues/issues.openapi.js";
 import { OpenApiGeneratorV31, OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 
@@ -30,6 +31,13 @@ registry.registerComponent("securitySchemes", "apiKeyAuth", {
   type: "apiKey",
   in: "header",
   name: "x-api-key",
+});
+
+registry.registerComponent("securitySchemes", "minecraftSessionAuth", {
+  type: "apiKey",
+  in: "header",
+  name: "Authorization",
+  description: "MinecraftSession <session token>",
 });
 
 registry.registerComponent("securitySchemes", "basicAuth", {
@@ -66,6 +74,7 @@ registerAuditLogOpenApi(registry);
 registerBadgeOpenApi(registry);
 registerGroupOpenApi(registry);
 registerPlayerOpenApi(registry);
+registerFriendshipOpenApi(registry);
 registerPlayerSessionOpenApi(registry);
 registerRankOpenApi(registry);
 registerServerOpenApi(registry);

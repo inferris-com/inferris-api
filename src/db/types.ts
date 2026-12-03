@@ -291,6 +291,7 @@ export interface Friendships {
   created_at_ms: Generated<Int8>;
   player_high_id: string;
   player_low_id: string;
+  request_id: string | null;
 }
 
 export interface Groups {

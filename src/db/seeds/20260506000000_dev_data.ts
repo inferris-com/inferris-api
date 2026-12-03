@@ -102,6 +102,7 @@ const keyScopes = {
   read_only: [
     "actors:read",
     "players:read",
+    "friends:read",
     "servers:read",
     "permissions:read",
     "chat:read",
@@ -111,6 +112,7 @@ const keyScopes = {
   write_only: [
     "actors:write",
     "players:write",
+    "friends:write",
     "servers:write",
     "permissions:write",
     "chat:write",
@@ -120,6 +122,7 @@ const keyScopes = {
   read_write: [
     "actors:read",
     "players:read",
+    "friends:read",
     "servers:read",
     "permissions:read",
     "chat:read",
@@ -127,6 +130,7 @@ const keyScopes = {
     "minecraft:permission-check",
     "actors:write",
     "players:write",
+    "friends:write",
     "servers:write",
     "permissions:write",
     "chat:write",

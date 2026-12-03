@@ -1,3 +1,4 @@
+import { createFriendshipRouter } from "@/module/friendship/http/friendship.route.js";
 import { createIssuesRouter } from "@/module/issues/issues.route.js";
 import type { Express, RequestHandler } from "express";
 
@@ -60,6 +61,11 @@ export function registerAppRoutes(app: Express, dependencies: AppDependencies): 
 
   app.use("/auth", createAuthRouter(services.auth, authenticateRequest));
   app.use("/account", authenticateRequest, createAccountRouter(services.account));
+  app.use(
+    "/friends",
+    authenticateRequest,
+    createFriendshipRouter(services.friendship, authRepository),
+  );
   app.use("/players", authenticateRequest, createPlayerRouter(services.player, authRepository));
   app.use("/groups", authenticateRequest, createGroupRouter(services.group, authRepository));
   app.use("/ranks", authenticateRequest, createRankRouter(services.rank, authRepository));
