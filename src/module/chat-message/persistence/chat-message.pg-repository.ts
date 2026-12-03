@@ -72,6 +72,9 @@ export class ChatMessagePgRepository implements ChatMessageRepository {
 
   async listMessages(filters: ChatMessageListFilters): Promise<ChatMessageRecord[]> {
     const rows = await this.baseSelect()
+      .$if(filters.channelKey !== "direct", (qb) =>
+        qb.where("chat_messages.channel_key", "!=", "direct"),
+      )
       .$if(filters.channelKey !== undefined, (qb) =>
         qb.where("chat_messages.channel_key", "=", filters.channelKey ?? ""),
       )
@@ -140,6 +143,7 @@ export class ChatMessagePgRepository implements ChatMessageRepository {
             ({
               id: message.id,
               actor_id: message.actorId,
+              recipient_actor_id: message.recipientActorId ?? null,
               producer_message_id: message.producerMessageId,
               ingest_stream_id: message.ingestStreamId,
               message: message.message,
@@ -165,6 +169,7 @@ export class ChatMessagePgRepository implements ChatMessageRepository {
       .select([
         "chat_messages.id",
         "chat_messages.actor_id",
+        "chat_messages.recipient_actor_id",
         "players.id as player_id",
         "chat_messages.producer_message_id",
         "chat_messages.ingest_stream_id",
@@ -186,6 +191,7 @@ function toPersistedRecord(row: ChatMessageRow): ChatMessageRecord {
     producerMessageId: row.producer_message_id,
     ingestStreamId: row.ingest_stream_id,
     actorId: row.actor_id,
+    recipientActorId: row.recipient_actor_id,
     playerId: row.player_id,
     originServerId: row.origin_server_id,
     channelKey: row.channel_key,

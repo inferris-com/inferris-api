@@ -275,6 +275,7 @@ export interface ChatMessages {
   moderation_reason: string | null;
   origin_server_id: string;
   producer_message_id: string;
+  recipient_actor_id: string | null;
   verdict: Generated<MessageVerdict>;
 }
 
@@ -421,6 +422,18 @@ export interface PlayerFlagDefinitions {
   label: string;
   source: PlayerFlagSource;
   updated_at_ms: Int8 | null;
+}
+
+export interface PlayerMessageIgnores {
+  created_at_ms: Generated<Int8>;
+  ignored_player_id: string;
+  player_id: string;
+}
+
+export interface PlayerMessagePreferences {
+  player_id: string;
+  policy: Generated<string>;
+  updated_at_ms: Generated<Int8>;
 }
 
 export interface PlayerNicknames {
@@ -696,6 +709,8 @@ export interface DB {
   player_badges: PlayerBadges;
   player_flag_assignments: PlayerFlagAssignments;
   player_flag_definitions: PlayerFlagDefinitions;
+  player_message_ignores: PlayerMessageIgnores;
+  player_message_preferences: PlayerMessagePreferences;
   player_nicknames: PlayerNicknames;
   player_profiles: PlayerProfiles;
   player_ranks: PlayerRanks;

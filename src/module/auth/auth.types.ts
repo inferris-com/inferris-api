@@ -19,6 +19,7 @@ export type ApiScope =
   | "argus:write"
   | "audit:read"
   | "chat:read"
+  | "chat:direct:read"
   | "chat:write"
   | "moderation:read"
   | "moderation:write"

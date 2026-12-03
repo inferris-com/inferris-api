@@ -7,6 +7,7 @@ export function toChatMessageResponse(row: ChatMessageRecord): ChatMessageRespon
     producerMessageId: row.producerMessageId,
     ingestStreamId: row.ingestStreamId,
     actorId: row.actorId,
+    ...(row.recipientActorId ? { recipientActorId: row.recipientActorId } : {}),
     playerId: row.playerId,
     originServerId: row.originServerId,
     channelKey: row.channelKey,

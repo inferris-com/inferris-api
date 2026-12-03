@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ConflictError, ForbiddenError, ValidationError } from "@/error/app-error.js";
 import { getNextCursor, mergeChatMessages, toFilters } from "./chat-message.pagination.js";
 
 import { config } from "@/config.js";
@@ -33,12 +34,19 @@ export class ChatMessageService {
   ) {}
 
   async createMessage(input: CreateChatMessageInput): Promise<ChatMessageResponse> {
+    if (input.channelKey === "direct" || input.producerMessageId.startsWith("direct:")) {
+      throw new ValidationError({
+        code: "DIRECT_CHAT_RESERVED",
+        message: "Use the direct messaging endpoint.",
+      });
+    }
     const duplicate = await this.repo.findByProducerMessageId(
       input.originServerId,
       input.producerMessageId,
     );
 
     if (duplicate) {
+      this.assertPublic(duplicate);
       return toChatMessageResponse(duplicate);
     }
 
@@ -76,10 +84,33 @@ export class ChatMessageService {
   }
 
   async listMessages(query: ListChatMessagesInput): Promise<ChatMessageListResponse> {
+    if (query.channelKey === "direct")
+      throw new ForbiddenError({
+        code: "DIRECT_CHAT_PRIVATE",
+        message: "Private message history requires its dedicated endpoint.",
+      });
+    return this.listVisibleMessages(query);
+  }
+
+  async listDirectMessages(query: ListChatMessagesInput): Promise<ChatMessageListResponse> {
+    return this.listVisibleMessages({ ...query, channelKey: "direct", includePending: false });
+  }
+
+  private async listVisibleMessages(
+    query: ListChatMessagesInput,
+  ): Promise<ChatMessageListResponse> {
     const filters = toFilters(query);
     const persisted = await this.repo.listMessages(filters);
     const pending = query.includePending ? await this.safeListPending(filters) : [];
-    const merged = mergeChatMessages(persisted, pending, filters.limit);
+    const visible = (message: ChatMessageRecord) =>
+      query.channelKey === "direct"
+        ? message.channelKey === "direct"
+        : message.channelKey !== "direct";
+    const merged = mergeChatMessages(
+      persisted.filter(visible),
+      pending.filter(visible),
+      filters.limit,
+    );
     const identities =
       query.include === "identities"
         ? await this.repo.loadActorSummaries(merged.map((message) => message.actorId))
@@ -165,16 +196,26 @@ export class ChatMessageService {
     const pending = await this.buffer.getPendingMessage(messageId);
 
     if (pending) {
+      this.assertPublic(pending);
       return toChatMessageResponse(pending);
     }
 
     const persisted = await this.repo.findByProducerMessageId(originServerId, producerMessageId);
 
     if (persisted) {
+      this.assertPublic(persisted);
       return toChatMessageResponse(persisted);
     }
 
     throw new ChatRedisUnavailableError();
+  }
+
+  private assertPublic(message: ChatMessageRecord): void {
+    if (message.channelKey === "direct")
+      throw new ConflictError({
+        code: "CHAT_PRODUCER_CONFLICT",
+        message: "Message identifier already in use.",
+      });
   }
 
   private async safeListPending(filters: ChatMessageListFilters): Promise<ChatMessageRecord[]> {

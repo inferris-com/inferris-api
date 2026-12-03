@@ -93,9 +93,19 @@ export type TestDependencies = Omit<AppDependencies, "authRepository" | "service
       deleteBadge: AsyncMock;
     };
     chatMessage: {
+      listDirectMessages: AsyncMock;
       listMessages: AsyncMock;
       createMessage: AsyncMock;
       createBatch: AsyncMock;
+    };
+    directMessage: {
+      send: AsyncMock;
+      claim: AsyncMock;
+      acknowledge: AsyncMock;
+      preferences: AsyncMock;
+      setPreferences: AsyncMock;
+      ignores: AsyncMock;
+      setIgnore: AsyncMock;
     };
     metrics: {
       getOverview: AsyncMock;
@@ -481,9 +491,19 @@ export function createTestDependencies(): TestDependencies {
         deleteBadge: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       },
       chatMessage: {
+        listDirectMessages: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         listMessages: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         createMessage: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         createBatch: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      },
+      directMessage: {
+        send: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        claim: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        acknowledge: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        preferences: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        setPreferences: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        ignores: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        setIgnore: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       },
       metrics: {
         getOverview: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
