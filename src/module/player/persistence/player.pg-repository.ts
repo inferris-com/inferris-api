@@ -25,7 +25,10 @@ export class PlayerPgRepository implements PlayerRepository {
   readonly assignments: PlayerAssignmentPgRepository;
   readonly nicknames: PlayerNicknamePgRepository;
 
-  constructor(private readonly db: Kysely<DB>) {
+  constructor(
+    private readonly db: Kysely<DB>,
+    private readonly onPlayerVisibilityChanged?: () => Promise<void>,
+  ) {
     this.profiles = new PlayerProfilePgRepository(db);
     this.assignments = new PlayerAssignmentPgRepository(db);
     this.nicknames = new PlayerNicknamePgRepository(db);
@@ -34,23 +37,26 @@ export class PlayerPgRepository implements PlayerRepository {
   async ensureMinecraftPlayerIdentity(
     input: MinecraftPlayerIdentityInput,
   ): Promise<PlayerIdentityRecord> {
-    return this.db
+    let restored = false;
+    const identity = await this.db
       .transaction()
       .execute(async (trx) => {
         await lockMinecraftIdentity(trx, input.mojangId);
         const existing = await trx
           .selectFrom("players")
-          .select(identityColumns)
+          .select([...identityColumns, "deleted_at_ms"])
           .where("mojang_id", "=", input.mojangId)
           .forUpdate()
           .executeTakeFirst();
 
         if (existing) {
+          const { deleted_at_ms, ...identity } = existing;
+          restored = deleted_at_ms !== null;
           await this.updateExistingPlayerIdentity(trx, existing.id, input.username, {
             last_seen_at_ms: sql`get_unix_ms ()`,
             last_server_id: input.serverId,
           });
-          return { ...existing, username: input.username };
+          return { ...identity, username: input.username };
         }
 
         return this.createPlayerWithActorAndProfile(trx, input, {
@@ -59,6 +65,8 @@ export class PlayerPgRepository implements PlayerRepository {
         });
       })
       .catch(rethrowIdentityConflict);
+    if (restored) await this.onPlayerVisibilityChanged?.();
+    return identity;
   }
 
   async getPlayerIdentityByMojangId(mojangId: string) {
@@ -146,7 +154,8 @@ export class PlayerPgRepository implements PlayerRepository {
   }
 
   async createPlayer(input: CreatePlayerInput): Promise<CreatePlayerResult> {
-    return this.db
+    let restored = false;
+    const result = await this.db
       .transaction()
       .execute(async (trx): Promise<CreatePlayerResult> => {
         // Mojang IDs establish Minecraft identity. Names never link identities.
@@ -163,6 +172,7 @@ export class PlayerPgRepository implements PlayerRepository {
         }
 
         if (existing) {
+          restored = true;
           // Restoring an archive preserves its IDs and gameplay state. Supplied creation
           // defaults must not reset balances, flags, or channel preferences.
           await this.updateExistingPlayerIdentity(trx, existing.id, input.username);
@@ -182,6 +192,8 @@ export class PlayerPgRepository implements PlayerRepository {
         return { status: "created", player: await this.loadPlayerDetailsOrThrow(trx, player.id) };
       })
       .catch(rethrowIdentityConflict);
+    if (restored) await this.onPlayerVisibilityChanged?.();
+    return result;
   }
 
   async updatePlayer(id: string, input: PlayerPatch): Promise<PlayerDetailsRecord | null> {
@@ -214,7 +226,7 @@ export class PlayerPgRepository implements PlayerRepository {
   }
 
   async deletePlayer(id: string) {
-    return this.db.transaction().execute(async (trx) => {
+    const deleted = await this.db.transaction().execute(async (trx) => {
       if (!(await lockActivePlayer(trx, id))) return "player_not_found" as const;
 
       await trx
@@ -229,6 +241,8 @@ export class PlayerPgRepository implements PlayerRepository {
         .executeTakeFirst();
       return result.numDeletedRows > 0n ? ("deleted_vanished" as const) : ("deleted" as const);
     });
+    if (deleted !== "player_not_found") await this.onPlayerVisibilityChanged?.();
+    return deleted;
   }
 
   async listVanishedPlayers() {

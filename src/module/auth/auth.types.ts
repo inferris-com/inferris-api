@@ -8,6 +8,8 @@ export type ApiScope =
   | "actors:write"
   | "players:read"
   | "players:write"
+  | "friends:read"
+  | "friends:write"
   | "players:bypass-sensitive-fields"
   | "servers:read"
   | "servers:write"
