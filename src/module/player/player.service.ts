@@ -20,6 +20,7 @@ import {
   toPlayerResponse,
   toPlayerSearchResultResponse,
   toPlayerSummaryResponse,
+  toVanishedPlayerResponse,
 } from "./player.mapper.js";
 import type {
   PlayerBadgeAssignmentResponse,
@@ -31,6 +32,7 @@ import type {
   PlayerResponse,
   PlayerSearchResultResponse,
   PlayerSummaryResponse,
+  VanishedPlayerResponse,
 } from "./player.response-types.js";
 import type {
   CreatePlayerInput,
@@ -43,11 +45,15 @@ import type {
   SearchPlayersInput,
   PlayerPatch,
 } from "./player.operations.js";
+import type { PlayerEventPublisher } from "./player.publisher.js";
 import type { PlayerRepository } from "./player.repository.js";
 import { NotFoundError, ValidationError } from "@/error/app-error.js";
 
 export class PlayerService {
-  constructor(private readonly repository: PlayerRepository) {}
+  constructor(
+    private readonly repository: PlayerRepository,
+    private readonly publisher: PlayerEventPublisher,
+  ) {}
 
   // Player identity
   async ensureMinecraftPlayerIdentity(input: MinecraftPlayerIdentityInput) {
@@ -112,8 +118,27 @@ export class PlayerService {
   async deletePlayer(id: string): Promise<void> {
     const deleted = await this.repository.deletePlayer(id);
 
-    if (!deleted) {
+    if (deleted === "player_not_found") {
       throw new PlayerNotFoundError(id);
+    }
+    if (deleted === "deleted_vanished") {
+      await this.publisher.publish({ event: "vanish.changed", playerId: id, vanished: false });
+    }
+  }
+
+  // Vanish state
+  async listVanishedPlayers(): Promise<VanishedPlayerResponse[]> {
+    const players = await this.repository.listVanishedPlayers();
+    return players.map(toVanishedPlayerResponse);
+  }
+
+  async setPlayerVanished(playerId: string, vanished: boolean): Promise<void> {
+    const result = await this.repository.setPlayerVanished(playerId, vanished);
+    if (result === "player_not_found") {
+      throw new PlayerNotFoundError(playerId);
+    }
+    if (result === "changed") {
+      await this.publisher.publish({ event: "vanish.changed", playerId, vanished });
     }
   }
 

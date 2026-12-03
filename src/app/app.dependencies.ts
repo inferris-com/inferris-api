@@ -39,6 +39,7 @@ import { PermissionService } from "@/module/permission/permission.service.js";
 import { PlayerSessionPgRepository } from "@/module/player-session/player-session.pg-repository.js";
 import { PlayerSessionService } from "@/module/player-session/player-session.service.js";
 import { PlayerPgRepository } from "@/module/player/persistence/player.pg-repository.js";
+import { PlayerPublisher } from "@/module/player/player.publisher.js";
 import { PlayerService } from "@/module/player/player.service.js";
 import { GroupPgRepository } from "@/module/group/group.pg-repository.js";
 import { GroupService } from "@/module/group/group.service.js";
@@ -141,7 +142,7 @@ export function createAppDependencies({
   // Explicit order
   const passwordSecurity = new PasswordSecurityService(redisClient);
   const authService = new AuthService(authRepository, redisClient, passwordSecurity);
-  const playerService = new PlayerService(playerRepository);
+  const playerService = new PlayerService(playerRepository, new PlayerPublisher(redisClient));
 
   return {
     authRepository,

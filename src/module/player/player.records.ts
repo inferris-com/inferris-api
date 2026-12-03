@@ -6,11 +6,15 @@ import type {
   PlayerProfiles,
   PlayerRanks,
   Players,
+  PlayerVanishes,
 } from "@/db/types.js";
 export type PlayerIdentityRecord = Pick<
   Selectable<Players>,
   "id" | "mojang_id" | "actor_id" | "username"
 >;
+
+export type VanishedPlayerRecord = PlayerIdentityRecord &
+  Pick<Selectable<PlayerVanishes>, "vanished_at_ms">;
 
 export type PlayerSummaryRecord = PlayerIdentityRecord &
   Pick<Selectable<Players>, "orbs" | "active_channel_key"> & { flags: string };

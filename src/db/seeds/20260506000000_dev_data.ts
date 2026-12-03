@@ -980,7 +980,7 @@ const seed = {
         },
         {
           flag_key: "VANISHED",
-          source: "assigned",
+          source: "derived",
           bit_position: 1,
           label: "Vanished",
           description: "Player is currently vanished",
@@ -1128,11 +1128,17 @@ const seed = {
       .values([
         { player_id: ids.players.dummy, flag_key: "QUARANTINED" },
         { player_id: ids.players.dummy, flag_key: "MIGRATING" },
-        { player_id: ids.players.moderatorDummy, flag_key: "VANISHED" },
-        { player_id: ids.players.adminDummy, flag_key: "VANISHED" },
-        { player_id: ids.players.refrizor, flag_key: "VANISHED" },
         { player_id: ids.players.refrizor, flag_key: "TESTER" },
         { player_id: ids.players.refrizor, flag_key: "COOL" },
+      ])
+      .execute();
+
+    await db
+      .insertInto("player_vanishes")
+      .values([
+        { player_id: ids.players.moderatorDummy },
+        { player_id: ids.players.adminDummy },
+        { player_id: ids.players.refrizor },
       ])
       .execute();
 

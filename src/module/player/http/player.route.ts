@@ -117,6 +117,13 @@ export function createPlayerRouter(service: PlayerService, authRepository: AuthR
     }),
   );
   router.get(
+    "/vanished",
+    readPlayers,
+    ...validatedRoute({}, async (_req, res) => {
+      res.json(listBody(await service.listVanishedPlayers()));
+    }),
+  );
+  router.get(
     "/by-mojang/:mojangId",
     readPlayers,
     ...validatedRoute({ params: playerMojangIdParamsSchema }, async (req, res) => {
@@ -189,6 +196,24 @@ export function createPlayerRouter(service: PlayerService, authRepository: AuthR
         });
       },
     ),
+  );
+  router.post(
+    "/:playerId/vanish",
+    writePlayers,
+    auditMutation(authRepository, "players.vanish"),
+    ...validatedRoute({ params: playerIdParamsSchema }, async (req, res) => {
+      await service.setPlayerVanished(req.params.playerId, true);
+      res.status(204).send();
+    }),
+  );
+  router.post(
+    "/:playerId/unvanish",
+    writePlayers,
+    auditMutation(authRepository, "players.unvanish"),
+    ...validatedRoute({ params: playerIdParamsSchema }, async (req, res) => {
+      await service.setPlayerVanished(req.params.playerId, false);
+      res.status(204).send();
+    }),
   );
   router.put(
     "/:playerId/flags/:flagKey",

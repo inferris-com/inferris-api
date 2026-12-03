@@ -47,11 +47,24 @@ and leaves the original identity intact. Once the old player's username is updat
 be reused by a distinct player. This deliberately requires reconciliation rather than guessing
 identity from a potentially stale name.
 
+## Player vanish state
+
+`player_vanishes` is the authoritative current-state relation: a row means the player is vanished.
+The `VANISHED` flag (bit position 1) is derived from that relation and cannot be manually assigned.
+Vanish state persists across Minecraft disconnects and is cleared on archival.
+
+`POST /players/:playerId/vanish` and `POST /players/:playerId/unvanish` are idempotent actions;
+`GET /players/vanished` returns the active vanished players, including offline players.
+Actual transitions publish `vanish.changed` on `player.events` after the database commits, with
+`playerId` and `vanished`. Redis pub/sub is not durable or a transaction log: consumers should
+reconcile against authoritative API state on reconnect and treat notifications as invalidations
+where ordering matters.
+
 ## Player archival and restoration
 
 `DELETE /players/:playerId` archives the player by setting its deletion timestamp and reason.
 It preserves the actor link, profile, ranks, badges, balances, other gameplay state, and moderation
-history. Ordinary player lookup/listing excludes archives; privileged sensitive search and actor
+history, but clears current vanish state. Ordinary player lookup/listing excludes archives; privileged sensitive search and actor
 lookup can still locate them.
 
 The old `?hard=false` option remains accepted. `?hard=true` is rejected. The player repository

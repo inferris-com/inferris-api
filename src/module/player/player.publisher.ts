@@ -13,9 +13,14 @@ export type PlayerEvent =
   | { event: "watchlist.created"; entry: WatchlistEntryResponse }
   | { event: "rank.revoked"; playerId: string; groupKey: string; rankKey: string }
   | { event: "badge.revoked"; playerId: string; badgeId: number }
-  | { event: "watchlist.removed"; subjectActorId: string };
+  | { event: "watchlist.removed"; subjectActorId: string }
+  | { event: "vanish.changed"; playerId: string; vanished: boolean };
 
-export class PlayerPublisher {
+export interface PlayerEventPublisher {
+  publish(event: PlayerEvent): Promise<void>;
+}
+
+export class PlayerPublisher implements PlayerEventPublisher {
   constructor(private readonly redis: RedisClient) {}
 
   async publish(event: PlayerEvent): Promise<void> {

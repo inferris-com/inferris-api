@@ -3,9 +3,48 @@ import { describe, expect, test } from "@jest/globals";
 import { createTestApp, ids } from "@tests/integration/app-test-utils.js";
 
 describe("player routes", () => {
+  test("vanish actions require write access, validate player IDs and return no content", async () => {
+    const { dependencies, request } = createTestApp();
+    const player = dependencies.services.player;
+    for (const [action, vanished] of [
+      ["vanish", true],
+      ["unvanish", false],
+    ] as const) {
+      const path = `/players/${ids.player}/${action}`;
+      expect((await request.post(path).set("Authorization", "Bearer moderator-token")).status).toBe(
+        403,
+      );
+      expect(
+        (
+          await request
+            .post(`/players/invalid/${action}`)
+            .set("Authorization", "Bearer admin-token")
+        ).status,
+      ).toBe(400);
+      const result = await request.post(path).set("Authorization", "Bearer admin-token");
+      expect(result.status).toBe(204);
+      expect(player.setPlayerVanished).toHaveBeenLastCalledWith(ids.player, vanished);
+    }
+    expect(player.setPlayerVanished).toHaveBeenCalledTimes(2);
+  });
+
+  test("GET /players/vanished uses the static list route and requires read access", async () => {
+    const { dependencies, request } = createTestApp();
+    const row = { id: ids.player, username: "Refrizor", vanishedAtMs: "123" };
+    dependencies.services.player.listVanishedPlayers.mockResolvedValue([row]);
+    expect((await request.get("/players/vanished")).status).toBe(401);
+    const result = await request
+      .get("/players/vanished")
+      .set("Authorization", "Bearer moderator-token");
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ data: [row], meta: { count: 1 } });
+    expect(dependencies.services.player.listVanishedPlayers).toHaveBeenCalledTimes(1);
+    expect(dependencies.services.player.getPlayer).not.toHaveBeenCalled();
+  });
+
   test("PUT and DELETE player flag assignments require write access and pass the requested state", async () => {
     const { dependencies, request } = createTestApp();
-    const path = `/players/${ids.player}/flags/VANISHED`;
+    const path = `/players/${ids.player}/flags/COOL`;
     const denied = await request.put(path).set("Authorization", "Bearer moderator-token");
     expect(denied.status).toBe(403);
     expect(dependencies.services.player.setFlagAssignment).not.toHaveBeenCalled();
@@ -13,14 +52,14 @@ describe("player routes", () => {
     expect(assigned.status).toBe(204);
     expect(dependencies.services.player.setFlagAssignment).toHaveBeenLastCalledWith(
       ids.player,
-      "VANISHED",
+      "COOL",
       true,
     );
     const removed = await request.delete(path).set("Authorization", "Bearer admin-token");
     expect(removed.status).toBe(204);
     expect(dependencies.services.player.setFlagAssignment).toHaveBeenLastCalledWith(
       ids.player,
-      "VANISHED",
+      "COOL",
       false,
     );
   });

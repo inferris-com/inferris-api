@@ -18,6 +18,7 @@ import {
   playerResponseSchema,
   playerSearchResultResponseSchema,
   playerSummaryResponseSchema,
+  vanishedPlayerResponseSchema,
 } from "@/module/player/player.response-types.js";
 import {
   assignPlayerNicknameBodySchema,
@@ -109,6 +110,17 @@ export function registerPlayerOpenApi(registry: OpenAPIRegistry) {
 
   registry.registerPath({
     method: "get",
+    path: "/players/vanished",
+    tags: ["Players"],
+    security: userOrServiceSecurity,
+    summary: "List vanished players",
+    description: "Lists active players currently vanished, including players who are offline.",
+    operationId: "listVanishedPlayers",
+    responses: { "200": listResponse(vanishedPlayerResponseSchema), ...standardErrorResponses },
+  });
+
+  registry.registerPath({
+    method: "get",
     path: "/players/by-mojang/{mojangId}",
     tags: ["Players"],
     security: userOrServiceSecurity,
@@ -172,7 +184,7 @@ export function registerPlayerOpenApi(registry: OpenAPIRegistry) {
     security: userOrServiceSecurity,
     summary: "Create or restore a player",
     description:
-      "An archived Mojang identity is restored with the same player and actor IDs. Restoration preserves gameplay state and ignores supplied creation IDs and gameplay defaults.",
+      "An archived Mojang identity is restored with the same player and actor IDs. Restoration preserves gameplay state except vanish state and ignores supplied creation IDs and gameplay defaults.",
     operationId: "createPlayer",
     request: {
       body: { required: true, content: { "application/json": jsonBody(createPlayerBodySchema) } },
@@ -181,6 +193,31 @@ export function registerPlayerOpenApi(registry: OpenAPIRegistry) {
       "201": successResponse(playerResponseSchema, "Player created"),
       ...standardErrorResponses,
     },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/players/{playerId}/vanish",
+    tags: ["Players"],
+    security: userOrServiceSecurity,
+    summary: "Vanish a player",
+    description:
+      "Sets persistent vanish state, including across disconnects. Repeated requests are idempotent. Archival clears vanish state.",
+    operationId: "vanishPlayer",
+    request: { params: playerIdParamsSchema },
+    responses: { "204": noContentResponse, ...standardErrorResponses },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/players/{playerId}/unvanish",
+    tags: ["Players"],
+    security: userOrServiceSecurity,
+    summary: "Unvanish a player",
+    description: "Clears persistent vanish state. Repeated requests are idempotent.",
+    operationId: "unvanishPlayer",
+    request: { params: playerIdParamsSchema },
+    responses: { "204": noContentResponse, ...standardErrorResponses },
   });
 
   registry.registerPath({
@@ -306,7 +343,7 @@ export function registerPlayerOpenApi(registry: OpenAPIRegistry) {
     security: userOrServiceSecurity,
     summary: "Archive a player",
     description:
-      "Preserves identity, profile, ranks, badges, gameplay state, and moderation history. A subsequent connection or creation with the same Mojang ID restores the archive. Hard deletion is not supported.",
+      "Preserves identity, profile, ranks, badges, other gameplay state, and moderation history, but clears vanish state. A subsequent connection or creation with the same Mojang ID restores the archive. Hard deletion is not supported.",
     operationId: "deletePlayer",
     request: { params: playerIdParamsSchema, query: deletePlayerQuerySchema },
     responses: { "204": noContentResponse, ...standardErrorResponses },

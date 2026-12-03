@@ -467,6 +467,11 @@ export interface Players {
   username: string;
 }
 
+export interface PlayerVanishes {
+  player_id: string;
+  vanished_at_ms: Generated<Int8>;
+}
+
 export interface PrivilegedSubjects {
   actor_id: string;
   created_at_ms: Generated<Int8>;
@@ -694,6 +699,7 @@ export interface DB {
   player_nicknames: PlayerNicknames;
   player_profiles: PlayerProfiles;
   player_ranks: PlayerRanks;
+  player_vanishes: PlayerVanishes;
   players: Players;
   privileged_subjects: PrivilegedSubjects;
   punishments: Punishments;

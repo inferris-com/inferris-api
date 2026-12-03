@@ -213,15 +213,61 @@ export class PlayerPgRepository implements PlayerRepository {
       .catch(rethrowIdentityConflict);
   }
 
-  async deletePlayer(id: string): Promise<boolean> {
-    const result = await this.db
-      .updateTable("players")
-      .set({ deleted_at_ms: sql`get_unix_ms ()`, deleted_reason: "api_delete" })
-      .where("id", "=", id)
-      .where("deleted_at_ms", "is", null)
-      .executeTakeFirst();
+  async deletePlayer(id: string) {
+    return this.db.transaction().execute(async (trx) => {
+      if (!(await lockActivePlayer(trx, id))) return "player_not_found" as const;
 
-    return result.numUpdatedRows > 0n;
+      await trx
+        .updateTable("players")
+        .set({ deleted_at_ms: sql`get_unix_ms ()`, deleted_reason: "api_delete" })
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
+
+      const result = await trx
+        .deleteFrom("player_vanishes")
+        .where("player_id", "=", id)
+        .executeTakeFirst();
+      return result.numDeletedRows > 0n ? ("deleted_vanished" as const) : ("deleted" as const);
+    });
+  }
+
+  async listVanishedPlayers() {
+    return this.db
+      .selectFrom("player_vanishes")
+      .innerJoin("players", "players.id", "player_vanishes.player_id")
+      .select([
+        "players.id",
+        "players.mojang_id",
+        "players.actor_id",
+        "players.username",
+        "player_vanishes.vanished_at_ms",
+      ])
+      .where("players.deleted_at_ms", "is", null)
+      .orderBy("players.username", "asc")
+      .orderBy("players.id", "asc")
+      .execute();
+  }
+
+  async setPlayerVanished(playerId: string, vanished: boolean) {
+    return this.db.transaction().execute(async (trx) => {
+      if (!(await lockActivePlayer(trx, playerId))) return "player_not_found" as const;
+
+      if (vanished) {
+        const result = await trx
+          .insertInto("player_vanishes")
+          .values({ player_id: playerId })
+          .onConflict((oc) => oc.column("player_id").doNothing())
+          .returning("player_id")
+          .executeTakeFirst();
+        return result ? ("changed" as const) : ("unchanged" as const);
+      }
+
+      const result = await trx
+        .deleteFrom("player_vanishes")
+        .where("player_id", "=", playerId)
+        .executeTakeFirst();
+      return result.numDeletedRows > 0n ? ("changed" as const) : ("unchanged" as const);
+    });
   }
 
   async listFlagDefinitions(includeInactive: boolean): Promise<PlayerFlagDefinition[]> {

@@ -19,6 +19,7 @@ import type {
   PlayerRankRow,
   PlayerSearchRecord,
   PlayerSummaryRecord,
+  VanishedPlayerRecord,
 } from "./player.records.js";
 
 export type CreatePlayerResult =
@@ -83,7 +84,12 @@ export interface PlayerRepository {
   findPlayerById(id: string): Promise<PlayerDetailsRecord | null>;
   createPlayer(input: CreatePlayerInput): Promise<CreatePlayerResult>;
   updatePlayer(id: string, input: PlayerPatch): Promise<PlayerDetailsRecord | null>;
-  deletePlayer(id: string): Promise<boolean>;
+  deletePlayer(id: string): Promise<"deleted" | "deleted_vanished" | "player_not_found">;
+  listVanishedPlayers(): Promise<VanishedPlayerRecord[]>;
+  setPlayerVanished(
+    playerId: string,
+    vanished: boolean,
+  ): Promise<"changed" | "unchanged" | "player_not_found">;
   listFlagDefinitions(includeInactive: boolean): Promise<PlayerFlagDefinition[]>;
   setFlagAssignment(
     playerId: string,

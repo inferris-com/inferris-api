@@ -746,6 +746,28 @@ components:
         - "binary"
         - "flags"
         - "unknownBits"
+    VanishedPlayerResponse:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        mojangId:
+          type: "string"
+          format: "uuid"
+        actorId:
+          type: "string"
+          format: "uuid"
+        username:
+          type: "string"
+        vanishedAtMs:
+          type: "string"
+      required:
+        - "id"
+        - "mojangId"
+        - "actorId"
+        - "username"
+        - "vanishedAtMs"
     PlayerResponse:
       type: "object"
       properties:
@@ -5666,7 +5688,7 @@ paths:
         - apiKeyAuth:
             []
       summary: "Create or restore a player"
-      description: "An archived Mojang identity is restored with the same player and actor IDs. Restoration preserves gameplay state and ignores supplied creation IDs and gameplay defaults."
+      description: "An archived Mojang identity is restored with the same player and actor IDs. Restoration preserves gameplay state except vanish state and ignores supplied creation IDs and gameplay defaults."
       operationId: "createPlayer"
       requestBody:
         required: true
@@ -6015,6 +6037,65 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/ApiErrorEnvelope"
+  "/players/vanished":
+    get:
+      tags:
+        - "Players"
+      security:
+        - bearerAuth:
+            []
+        - apiKeyAuth:
+            []
+      summary: "List vanished players"
+      description: "Lists active players currently vanished, including players who are offline."
+      operationId: "listVanishedPlayers"
+      responses:
+        "200":
+          description: "Successful list response"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "array"
+                    items:
+                      "$ref": "#/components/schemas/VanishedPlayerResponse"
+                  meta:
+                    type: "object"
+                    properties:
+                      count:
+                        type: "integer"
+                        minimum: 0
+                    required:
+                      - "count"
+                required:
+                  - "data"
+                  - "meta"
+        "400":
+          description: "Bad request"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: "Unauthorized"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: "Forbidden"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: "Not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
   "/players/by-mojang/{mojangId}":
     get:
       tags:
@@ -6215,7 +6296,7 @@ paths:
         - apiKeyAuth:
             []
       summary: "Archive a player"
-      description: "Preserves identity, profile, ranks, badges, gameplay state, and moderation history. A subsequent connection or creation with the same Mojang ID restores the archive. Hard deletion is not supported."
+      description: "Preserves identity, profile, ranks, badges, other gameplay state, and moderation history, but clears vanish state. A subsequent connection or creation with the same Mojang ID restores the archive. Hard deletion is not supported."
       operationId: "deletePlayer"
       parameters:
         - schema:
@@ -6642,6 +6723,96 @@ paths:
                     "$ref": "#/components/schemas/PlayerNicknameResponse"
                 required:
                   - "data"
+        "400":
+          description: "Bad request"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: "Unauthorized"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: "Forbidden"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: "Not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+  "/players/{playerId}/vanish":
+    post:
+      tags:
+        - "Players"
+      security:
+        - bearerAuth:
+            []
+        - apiKeyAuth:
+            []
+      summary: "Vanish a player"
+      description: "Sets persistent vanish state, including across disconnects. Repeated requests are idempotent. Archival clears vanish state."
+      operationId: "vanishPlayer"
+      parameters:
+        - schema:
+            type: "string"
+          required: true
+          name: "playerId"
+          in: "path"
+      responses:
+        "204":
+          description: "No content"
+        "400":
+          description: "Bad request"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: "Unauthorized"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: "Forbidden"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: "Not found"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ApiErrorEnvelope"
+  "/players/{playerId}/unvanish":
+    post:
+      tags:
+        - "Players"
+      security:
+        - bearerAuth:
+            []
+        - apiKeyAuth:
+            []
+      summary: "Unvanish a player"
+      description: "Clears persistent vanish state. Repeated requests are idempotent."
+      operationId: "unvanishPlayer"
+      parameters:
+        - schema:
+            type: "string"
+          required: true
+          name: "playerId"
+          in: "path"
+      responses:
+        "204":
+          description: "No content"
         "400":
           description: "Bad request"
           content:
