@@ -93,6 +93,7 @@ const ids = {
     reportsCreate: "10000000-0000-0000-0000-000000000014",
     reportsRead: "10000000-0000-0000-0000-000000000015",
     catalogRead: "10000000-0000-0000-0000-000000000016",
+    serversRead: "10000000-0000-0000-0000-000000000017",
   },
 } as const;
 
@@ -482,6 +483,13 @@ const seed = {
           category: "command",
           is_active: true,
         },
+        {
+          id: ids.permissions.serversRead,
+          key: "servers.read",
+          description: "Allows reading registered network servers and server details.",
+          category: "command",
+          is_active: true,
+        },
       ])
       .execute();
 
@@ -519,6 +527,7 @@ const seed = {
         { permission_id: ids.permissions.reportsCreate, rank_key: "moderator", effect: "allow" },
         { permission_id: ids.permissions.reportsRead, rank_key: "moderator", effect: "allow" },
         { permission_id: ids.permissions.catalogRead, rank_key: "moderator", effect: "allow" },
+        { permission_id: ids.permissions.serversRead, rank_key: "admin", effect: "allow" },
       ])
       .execute();
 
