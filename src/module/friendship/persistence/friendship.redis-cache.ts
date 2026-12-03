@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { logger } from "@/logger.js";
 import type { RedisClient } from "@/redis/index.js";
-import type { FriendshipListQuery } from "../http/friendship.schemas.js";
+import type { ListFriendshipsInput } from "../friendship.operations.js";
+import type { FriendshipCache } from "../friendship.cache.js";
 import {
   friendshipListResponseSchema,
   type FriendshipListResponse,
@@ -9,16 +10,6 @@ import {
 
 const ttlSeconds = 30;
 const generationTtlSeconds = 120;
-
-export interface FriendshipCache {
-  lookup(
-    playerId: string,
-    query: FriendshipListQuery,
-  ): Promise<{ key: string; value?: FriendshipListResponse } | undefined>;
-  store(key: string, value: FriendshipListResponse): Promise<void>;
-  invalidate(playerId: string, otherPlayerId: string): Promise<void>;
-  invalidateAll(): Promise<void>;
-}
 
 export class FriendshipRedisCache implements FriendshipCache {
   constructor(
@@ -33,7 +24,7 @@ export class FriendshipRedisCache implements FriendshipCache {
     return `${this.namespace}:player:${id}:generation`;
   }
 
-  async lookup(playerId: string, query: FriendshipListQuery) {
+  async lookup(playerId: string, query: ListFriendshipsInput) {
     // Bound cache cardinality: deeper pages are always fetched from PostgreSQL.
     if (!this.redis.isReady || query.offset !== 0) return undefined;
     try {

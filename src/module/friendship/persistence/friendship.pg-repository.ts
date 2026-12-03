@@ -2,13 +2,16 @@ import { sql, type Selectable } from "kysely";
 import type { DbExecutor } from "@/db/index.js";
 import type { FriendRequests } from "@/db/types.js";
 import { PlayerNotFoundError } from "@/module/player/player.errors.js";
-import type { PaginationQuery } from "@/shared/pagination.schemas.js";
+import {
+  activePlayerExists,
+  lockActivePlayer,
+} from "@/module/player/persistence/player.pg-queries.js";
+import type { ListFriendshipsInput } from "../friendship.operations.js";
 import { FriendshipSelfError } from "../friendship.errors.js";
 import type {
   FriendshipAction,
   FriendshipChange,
   FriendshipRecord,
-  FriendshipStatus,
 } from "../friendship.records.js";
 import type { FriendshipRepository } from "../friendship.repository.js";
 import { resolveFriendshipTransition } from "../friendship.transitions.js";
@@ -35,7 +38,7 @@ function toRecord(
 export class FriendshipPgRepository implements FriendshipRepository {
   constructor(private readonly db: DbExecutor) {}
 
-  async list(playerId: string, query: PaginationQuery & { status?: FriendshipStatus | undefined }) {
+  async list(playerId: string, query: ListFriendshipsInput) {
     playerId = playerId.toLowerCase();
     return this.db
       .transaction()
@@ -82,17 +85,9 @@ export class FriendshipPgRepository implements FriendshipRepository {
     const [low, high] = canonicalPair(playerId, otherPlayerId);
     return this.db.transaction().execute(async (trx) => {
       // All transitions lock the same two active players in canonical order, including first inserts.
-      const players = await trx
-        .selectFrom("players")
-        .select("id")
-        .where("id", "in", [low, high])
-        .where("deleted_at_ms", "is", null)
-        .orderBy("id")
-        .forUpdate()
-        .execute();
-      const active = new Set(players.map((player) => player.id));
-      if (!active.has(playerId)) throw new PlayerNotFoundError(playerId);
-      if (!active.has(otherPlayerId)) throw new PlayerNotFoundError(otherPlayerId);
+      for (const id of [low, high]) {
+        if (!(await lockActivePlayer(trx, id))) throw new PlayerNotFoundError(id);
+      }
       const record = await this.findPair(trx, playerId, low, high);
       switch (resolveFriendshipTransition(record, playerId, action)) {
         case "unchanged":
@@ -103,13 +98,11 @@ export class FriendshipPgRepository implements FriendshipRepository {
             .insertInto("friend_requests")
             .values({ requester_id: playerId, recipient_id: otherPlayerId, status: "pending" })
             .onConflict((oc) =>
-              oc
-                .columns(["requester_id", "recipient_id"])
-                .doUpdateSet({
-                  status: "pending",
-                  created_at_ms: sql`get_unix_ms ()`,
-                  responded_at_ms: null,
-                }),
+              oc.columns(["requester_id", "recipient_id"]).doUpdateSet({
+                status: "pending",
+                created_at_ms: sql`get_unix_ms ()`,
+                responded_at_ms: null,
+              }),
             )
             .returningAll()
             .executeTakeFirstOrThrow();
@@ -207,14 +200,6 @@ export class FriendshipPgRepository implements FriendshipRepository {
   }
 
   private async assertActivePlayer(db: DbExecutor, playerId: string) {
-    if (
-      !(await db
-        .selectFrom("players")
-        .select("id")
-        .where("id", "=", playerId)
-        .where("deleted_at_ms", "is", null)
-        .executeTakeFirst())
-    )
-      throw new PlayerNotFoundError(playerId);
+    if (!(await activePlayerExists(db, playerId))) throw new PlayerNotFoundError(playerId);
   }
 }

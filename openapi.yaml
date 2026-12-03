@@ -977,6 +977,40 @@ components:
         - "assignedAtMs"
         - "assignedByActorId"
         - "source"
+    FriendshipResponse:
+      type: "object"
+      properties:
+        playerId:
+          type: "string"
+        otherPlayerId:
+          type: "string"
+        requestedByPlayerId:
+          type:
+            - "string"
+            - "null"
+        status:
+          type: "string"
+          enum:
+            - "accepted"
+            - "incoming"
+            - "outgoing"
+        requestedAtMs:
+          type:
+            - "string"
+            - "null"
+          pattern: "^\\d+$"
+        acceptedAtMs:
+          type:
+            - "string"
+            - "null"
+          pattern: "^\\d+$"
+      required:
+        - "playerId"
+        - "otherPlayerId"
+        - "requestedByPlayerId"
+        - "status"
+        - "requestedAtMs"
+        - "acceptedAtMs"
     NetworkSessionDetailsResponse:
       type: "object"
       properties:
@@ -7190,12 +7224,10 @@ paths:
       tags:
         - "Friends"
       security:
-        - minecraftSessionAuth:
-            []
         - apiKeyAuth:
             []
       summary: "List a player's friendships and requests"
-      description: "Minecraft sessions may only read their own relationships; service API keys require friends:read."
+      description: "Requires a trusted API key with friends:read."
       operationId: "listFriendships"
       parameters:
         - schema:
@@ -7240,39 +7272,7 @@ paths:
                   data:
                     type: "array"
                     items:
-                      type: "object"
-                      properties:
-                        playerId:
-                          type: "string"
-                        otherPlayerId:
-                          type: "string"
-                        requestedByPlayerId:
-                          type:
-                            - "string"
-                            - "null"
-                        status:
-                          type: "string"
-                          enum:
-                            - "accepted"
-                            - "incoming"
-                            - "outgoing"
-                        requestedAtMs:
-                          type:
-                            - "string"
-                            - "null"
-                          pattern: "^\\d+$"
-                        acceptedAtMs:
-                          type:
-                            - "string"
-                            - "null"
-                          pattern: "^\\d+$"
-                      required:
-                        - "playerId"
-                        - "otherPlayerId"
-                        - "requestedByPlayerId"
-                        - "status"
-                        - "requestedAtMs"
-                        - "acceptedAtMs"
+                      "$ref": "#/components/schemas/FriendshipResponse"
                   meta:
                     type: "object"
                     properties:
@@ -7325,12 +7325,10 @@ paths:
       tags:
         - "Friends"
       security:
-        - minecraftSessionAuth:
-            []
         - apiKeyAuth:
             []
       summary: "Get a relationship"
-      description: "Minecraft sessions may only read their own relationships; service API keys require friends:read."
+      description: "Requires a trusted API key with friends:read."
       operationId: "getFriendship"
       parameters:
         - schema:
@@ -7352,39 +7350,7 @@ paths:
                 type: "object"
                 properties:
                   data:
-                    type: "object"
-                    properties:
-                      playerId:
-                        type: "string"
-                      otherPlayerId:
-                        type: "string"
-                      requestedByPlayerId:
-                        type:
-                          - "string"
-                          - "null"
-                      status:
-                        type: "string"
-                        enum:
-                          - "accepted"
-                          - "incoming"
-                          - "outgoing"
-                      requestedAtMs:
-                        type:
-                          - "string"
-                          - "null"
-                        pattern: "^\\d+$"
-                      acceptedAtMs:
-                        type:
-                          - "string"
-                          - "null"
-                        pattern: "^\\d+$"
-                    required:
-                      - "playerId"
-                      - "otherPlayerId"
-                      - "requestedByPlayerId"
-                      - "status"
-                      - "requestedAtMs"
-                      - "acceptedAtMs"
+                    "$ref": "#/components/schemas/FriendshipResponse"
                 required:
                   - "data"
         "400":
@@ -7415,12 +7381,10 @@ paths:
       tags:
         - "Friends"
       security:
-        - minecraftSessionAuth:
-            []
         - apiKeyAuth:
             []
       summary: "Remove an accepted friendship"
-      description: "Minecraft sessions may only act for themselves; service API keys require friends:write."
+      description: "Requires a trusted API key with friends:write."
       operationId: "removeFriendship"
       parameters:
         - schema:
@@ -7471,12 +7435,10 @@ paths:
       tags:
         - "Friends"
       security:
-        - minecraftSessionAuth:
-            []
         - apiKeyAuth:
             []
       summary: "Send a friend request"
-      description: "Minecraft sessions may only act for themselves; service API keys require friends:write."
+      description: "Requires a trusted API key with friends:write."
       operationId: "requestFriendship"
       parameters:
         - schema:
@@ -7498,39 +7460,7 @@ paths:
                 type: "object"
                 properties:
                   data:
-                    type: "object"
-                    properties:
-                      playerId:
-                        type: "string"
-                      otherPlayerId:
-                        type: "string"
-                      requestedByPlayerId:
-                        type:
-                          - "string"
-                          - "null"
-                      status:
-                        type: "string"
-                        enum:
-                          - "accepted"
-                          - "incoming"
-                          - "outgoing"
-                      requestedAtMs:
-                        type:
-                          - "string"
-                          - "null"
-                        pattern: "^\\d+$"
-                      acceptedAtMs:
-                        type:
-                          - "string"
-                          - "null"
-                        pattern: "^\\d+$"
-                    required:
-                      - "playerId"
-                      - "otherPlayerId"
-                      - "requestedByPlayerId"
-                      - "status"
-                      - "requestedAtMs"
-                      - "acceptedAtMs"
+                    "$ref": "#/components/schemas/FriendshipResponse"
                 required:
                   - "data"
         "400":
@@ -7568,12 +7498,10 @@ paths:
       tags:
         - "Friends"
       security:
-        - minecraftSessionAuth:
-            []
         - apiKeyAuth:
             []
       summary: "Accept an incoming friend request"
-      description: "Minecraft sessions may only act for themselves; service API keys require friends:write."
+      description: "Requires a trusted API key with friends:write."
       operationId: "acceptFriendship"
       parameters:
         - schema:
@@ -7595,39 +7523,7 @@ paths:
                 type: "object"
                 properties:
                   data:
-                    type: "object"
-                    properties:
-                      playerId:
-                        type: "string"
-                      otherPlayerId:
-                        type: "string"
-                      requestedByPlayerId:
-                        type:
-                          - "string"
-                          - "null"
-                      status:
-                        type: "string"
-                        enum:
-                          - "accepted"
-                          - "incoming"
-                          - "outgoing"
-                      requestedAtMs:
-                        type:
-                          - "string"
-                          - "null"
-                        pattern: "^\\d+$"
-                      acceptedAtMs:
-                        type:
-                          - "string"
-                          - "null"
-                        pattern: "^\\d+$"
-                    required:
-                      - "playerId"
-                      - "otherPlayerId"
-                      - "requestedByPlayerId"
-                      - "status"
-                      - "requestedAtMs"
-                      - "acceptedAtMs"
+                    "$ref": "#/components/schemas/FriendshipResponse"
                 required:
                   - "data"
         "400":
@@ -7665,12 +7561,10 @@ paths:
       tags:
         - "Friends"
       security:
-        - minecraftSessionAuth:
-            []
         - apiKeyAuth:
             []
       summary: "Decline an incoming friend request"
-      description: "Minecraft sessions may only act for themselves; service API keys require friends:write."
+      description: "Requires a trusted API key with friends:write."
       operationId: "declineFriendship"
       parameters:
         - schema:
@@ -7721,12 +7615,10 @@ paths:
       tags:
         - "Friends"
       security:
-        - minecraftSessionAuth:
-            []
         - apiKeyAuth:
             []
       summary: "Cancel an outgoing friend request"
-      description: "Minecraft sessions may only act for themselves; service API keys require friends:write."
+      description: "Requires a trusted API key with friends:write."
       operationId: "cancelFriendship"
       parameters:
         - schema:

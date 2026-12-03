@@ -1,6 +1,7 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import {
   errorResponse,
+  serviceSecurity,
   noContentResponse,
   paginatedResponse,
   standardErrorResponses,
@@ -14,11 +15,9 @@ import {
 } from "./friendship.schemas.js";
 
 export function registerFriendshipOpenApi(registry: OpenAPIRegistry): void {
-  const security = [{ minecraftSessionAuth: [] }, { apiKeyAuth: [] }];
-  const readAccess =
-    "Minecraft sessions may only read their own relationships; service API keys require friends:read.";
-  const writeAccess =
-    "Minecraft sessions may only act for themselves; service API keys require friends:write.";
+  const security = serviceSecurity;
+  const readAccess = "Requires a trusted API key with friends:read.";
+  const writeAccess = "Requires a trusted API key with friends:write.";
   const tags = ["Friends"];
   const mutationErrors = {
     ...standardErrorResponses,

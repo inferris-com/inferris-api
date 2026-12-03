@@ -376,4 +376,4 @@ Redis keys:
 9. If changing database-backed auth structures, edit migrations/seeds and regenerate Kysely types
    through the project database sync flow rather than editing `src/db/types.ts` directly.
 
-Friendship routes additionally permit an authenticated Minecraft session to act only for its own internal player ID, including when a service API key accompanies the session. Dedicated friendship scopes authorize trusted service API keys without a player session.
+Friendship routes use the standard API-key scope policies (`friends:read` and `friends:write`) and mutation auditing. Minecraft sessions alone do not authorize friendship operations. Combined credentials follow the standard API-key principal authority described above.

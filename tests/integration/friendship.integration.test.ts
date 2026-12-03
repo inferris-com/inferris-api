@@ -15,7 +15,7 @@ const data = {
 };
 
 describe("friendship API", () => {
-  test("lists relationships with normalized pagination and status only for the player or scoped service", async () => {
+  test("lists relationships with normalized pagination and status only for scoped API keys", async () => {
     const { request, dependencies } = createTestApp();
     const service = dependencies.services.friendship;
     const result = { data: [data], meta: { count: 1, total: 1, offset: 0, limit: 25 } };
@@ -25,6 +25,8 @@ describe("friendship API", () => {
       "Bearer admin-token",
       "ApiKey read-only-token",
       "ApiKey friendship-write-token",
+      session,
+      "Bearer instance-token",
     ]) {
       expect((await request.get(base).set("Authorization", token)).status).toBe(403);
     }
@@ -38,6 +40,7 @@ describe("friendship API", () => {
       offset: 0,
       limit: 25,
     });
+    // A combined credential uses API-key authority, not the session player's identity.
     expect(
       (await request.get(base).set("Authorization", session).set("x-api-key", "server-token"))
         .status,
@@ -49,8 +52,45 @@ describe("friendship API", () => {
           .set("Authorization", session)
           .set("x-api-key", "server-token")
       ).status,
+    ).toBe(200);
+    expect(
+      (await request.get(base).set("Authorization", session).set("x-api-key", "read-only-token"))
+        .status,
     ).toBe(403);
-    expect(service.list).toHaveBeenCalledTimes(2);
+    expect(service.list).toHaveBeenCalledTimes(3);
+    expect(dependencies.authRepository.insertAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        result: "denied",
+        action: `GET ${base}`,
+        principalType: "minecraft_session",
+      }),
+    );
+  });
+
+  test("pair reads use the same centralized scope policy", async () => {
+    const { request, dependencies } = createTestApp();
+    expect((await request.get(pair)).status).toBe(401);
+    for (const token of [
+      session,
+      "ApiKey friendship-write-token",
+      "ApiKey read-only-token",
+      "Bearer admin-token",
+      "Bearer instance-token",
+    ]) {
+      expect((await request.get(pair).set("Authorization", token)).status).toBe(403);
+    }
+    expect(
+      (await request.get(pair).set("Authorization", session).set("x-api-key", "read-only-token"))
+        .status,
+    ).toBe(403);
+    expect(dependencies.services.friendship.get).not.toHaveBeenCalled();
+    expect(dependencies.authRepository.insertAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        result: "denied",
+        action: `GET ${pair}`,
+        metadata: expect.objectContaining({ policy: { apiScopes: ["friends:read"] } }),
+      }),
+    );
   });
 
   test("validates UUIDs and list parameters before calling the service", async () => {
@@ -73,29 +113,39 @@ describe("friendship API", () => {
     expect(dependencies.services.friendship.get).not.toHaveBeenCalled();
   });
 
-  test("does not allow read-only or other-player sessions to mutate", async () => {
+  test("requires authentication and write scope on every mutation, including combined credentials", async () => {
     const { request, dependencies } = createTestApp();
-    expect(
-      (await request.post(`${pair}/request`).set("Authorization", "ApiKey friendship-read-token"))
-        .status,
-    ).toBe(403);
-    expect(
-      (
-        await request
-          .post(`/friends/${other}/${ids.player}/accept`)
-          .set("Authorization", session)
-          .set("x-api-key", "server-token")
-      ).status,
-    ).toBe(403);
-    expect(
-      (
-        await request
-          .delete(`/friends/${other}/${ids.player}`)
-          .set("Authorization", session)
-          .set("x-api-key", "server-token")
-      ).status,
-    ).toBe(403);
+    const audit = dependencies.authRepository.insertAuditLog;
+    for (const action of ["request", "accept", "decline", "cancel", "remove"] as const) {
+      const path = action === "remove" ? pair : `${pair}/${action}`;
+      const method = action === "remove" ? "delete" : "post";
+      expect((await request[method](path)).status).toBe(401);
+      for (const token of [
+        session,
+        "ApiKey friendship-read-token",
+        "ApiKey read-only-token",
+        "Bearer admin-token",
+        "Bearer instance-token",
+      ]) {
+        expect((await request[method](path).set("Authorization", token)).status).toBe(403);
+      }
+      expect(
+        (
+          await request[method](path)
+            .set("Authorization", session)
+            .set("x-api-key", "read-only-token")
+        ).status,
+      ).toBe(403);
+      expect(audit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          result: "denied",
+          action: `${method.toUpperCase()} ${path}`,
+          metadata: expect.objectContaining({ policy: { apiScopes: ["friends:write"] } }),
+        }),
+      );
+    }
     expect(dependencies.services.friendship.mutate).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalledWith(expect.objectContaining({ result: "allowed" }));
   });
 
   test("dispatches all lifecycle routes with correct actor, peer, action and response", async () => {
@@ -129,5 +179,19 @@ describe("friendship API", () => {
       ).status,
     ).toBe(200);
     expect(service.mutate).toHaveBeenLastCalledWith(ids.player, other, "request");
+    for (const action of ["request", "accept", "decline", "cancel", "remove"]) {
+      expect(dependencies.authRepository.insertAuditLog).toHaveBeenCalledWith(
+        expect.objectContaining({ action: `friends.${action}`, result: "allowed" }),
+      );
+    }
+    expect(
+      (
+        await request
+          .post(`/friends/${other}/${ids.player}/request`)
+          .set("Authorization", session)
+          .set("x-api-key", "server-token")
+      ).status,
+    ).toBe(200);
+    expect(service.mutate).toHaveBeenLastCalledWith(other, ids.player, "request");
   });
 });

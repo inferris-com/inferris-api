@@ -6,7 +6,7 @@ A friendship is a mutual relationship between two internal `players.id` values (
 
 ## HTTP
 
-`GET /friends/{playerId}` lists relationships, with optional `status` (`accepted`, `incoming`, `outgoing`), `limit` and `offset`. `GET /friends/{playerId}/{otherPlayerId}` reads one relationship. `POST` on that pair plus `/request`, `/accept`, `/decline` or `/cancel` performs the corresponding transition. `DELETE` on the pair removes an accepted friendship. The requesting player's perspective determines the returned status. A Minecraft session may only act for its own player; trusted service API keys require `friends:read` or `friends:write` respectively. Neither an Argus role nor a generic player scope confers this access. Grant dedicated scopes to trusted production services as needed.
+`GET /friends/{playerId}` lists relationships, with optional `status` (`accepted`, `incoming`, `outgoing`), `limit` and `offset`. `GET /friends/{playerId}/{otherPlayerId}` reads one relationship. `POST` on that pair plus `/request`, `/accept`, `/decline` or `/cancel` performs the corresponding transition. `DELETE` on the pair removes an accepted friendship. The requesting player's perspective determines the returned status. All endpoints require an API key authorized by the shared `authorize()` middleware with `friends:read` or `friends:write`, respectively. A Minecraft session alone grants no friendship access; when both credentials are supplied, the existing combined-auth contract applies the API key’s scopes. All writes use `auditMutation()`. Neither an Argus role nor a generic player scope confers this access. Grant dedicated scopes to trusted production services as needed.
 
 ## Redis and consistency
 

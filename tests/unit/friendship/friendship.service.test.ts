@@ -2,7 +2,7 @@ import { describe, expect, jest, test } from "@jest/globals";
 import type { FriendshipRecord } from "@/module/friendship/friendship.records.js";
 import type { FriendshipRepository } from "@/module/friendship/friendship.repository.js";
 import type { FriendshipEventPublisher } from "@/module/friendship/friendship.publisher.js";
-import type { FriendshipCache } from "@/module/friendship/persistence/friendship.redis-cache.js";
+import type { FriendshipCache } from "@/module/friendship/friendship.cache.js";
 import { FriendshipService } from "@/module/friendship/friendship.service.js";
 import {
   FriendshipNotFoundError,

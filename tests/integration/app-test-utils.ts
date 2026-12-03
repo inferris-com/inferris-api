@@ -361,12 +361,8 @@ function testAuthenticate(): RequestHandler {
       return;
     }
 
-    if (
-      authorization === "MinecraftSession player-token" &&
-      req.header("x-api-key") === "server-token"
-    ) {
-      req.auth = {
-        ...structuredClone(serverApiKeyAuth),
+    if (authorization === "MinecraftSession player-token") {
+      const session = {
         actorId: ids.actor,
         minecraftSession: {
           playerId: ids.player,
@@ -375,8 +371,25 @@ function testAuthenticate(): RequestHandler {
           networkSessionId: ids.chatMessage,
         },
       };
-      next();
-      return;
+      const apiKey = req.header("x-api-key");
+      if (apiKey === undefined) {
+        req.auth = {
+          ...session,
+          principalType: "minecraft_session",
+          principalId: ids.chatMessage,
+          platform: "minecraft",
+        };
+        next();
+        return;
+      }
+      if (apiKey === "server-token" || apiKey === "read-only-token") {
+        req.auth = {
+          ...structuredClone(apiKey === "server-token" ? serverApiKeyAuth : readOnlyApiKeyAuth),
+          ...session,
+        };
+        next();
+        return;
+      }
     }
 
     if (

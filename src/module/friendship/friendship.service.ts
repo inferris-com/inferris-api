@@ -3,13 +3,10 @@ import { FriendshipNotFoundError, FriendshipSelfError } from "./friendship.error
 import type { FriendshipEventPublisher } from "./friendship.publisher.js";
 import type { FriendshipRepository } from "./friendship.repository.js";
 import type { FriendshipAction } from "./friendship.records.js";
-import {
-  toFriendshipResponse,
-  type FriendshipListResponse,
-  type FriendshipResponse,
-} from "./friendship.response-types.js";
-import type { FriendshipListQuery } from "./http/friendship.schemas.js";
-import type { FriendshipCache } from "./persistence/friendship.redis-cache.js";
+import { toFriendshipResponse } from "./friendship.mapper.js";
+import type { FriendshipListResponse, FriendshipResponse } from "./friendship.response-types.js";
+import type { ListFriendshipsInput } from "./friendship.operations.js";
+import type { FriendshipCache } from "./friendship.cache.js";
 
 export class FriendshipService {
   constructor(
@@ -18,7 +15,7 @@ export class FriendshipService {
     private readonly cache: FriendshipCache,
   ) {}
 
-  async list(playerId: string, query: FriendshipListQuery): Promise<FriendshipListResponse> {
+  async list(playerId: string, query: ListFriendshipsInput): Promise<FriendshipListResponse> {
     playerId = playerId.toLowerCase();
     const cached = await this.cache.lookup(playerId, query);
     if (cached?.value) return cached.value;
