@@ -35,6 +35,8 @@ const envSchema = z
       .positive()
       .default(60 * 60 * 24 * 7),
     CHAT_ALLOWED_CLOCK_SKEW_MS: z.coerce.number().int().nonnegative().default(300000),
+    CHAT_DIRECT_BLACKLIST: z.string().default(""),
+    CHAT_DIRECT_ADVERTISEMENT_WHITELIST: z.string().default("inferris.com"),
     MINECRAFT_SESSION_TTL_SECONDS: z.coerce.number().int().positive().default(300),
     MINECRAFT_HEARTBEAT_STALE_SECONDS: z.coerce.number().int().positive().default(120),
     MINECRAFT_PLAYER_IDENTITY_CACHE_TTL_SECONDS: z.coerce
@@ -147,6 +149,12 @@ export const config = {
     maxBatchSize: env.CHAT_MAX_BATCH_SIZE,
     dedupeTtlSeconds: env.CHAT_DEDUPE_TTL_SECONDS,
     allowedClockSkewMs: env.CHAT_ALLOWED_CLOCK_SKEW_MS,
+    directBlacklist: env.CHAT_DIRECT_BLACKLIST.split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
+    directAdvertisementWhitelist: env.CHAT_DIRECT_ADVERTISEMENT_WHITELIST.split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
   },
 } as const;
 

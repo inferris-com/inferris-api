@@ -1,3 +1,4 @@
+import { registerDirectMessageOpenApi } from "@/module/chat-message/http/direct-message.openapi.js";
 import { registerFriendshipOpenApi } from "@/module/friendship/http/friendship.openapi.js";
 import { registerIssuesOpenApi } from "@/module/issues/issues.openapi.js";
 import { OpenApiGeneratorV31, OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
@@ -85,6 +86,7 @@ registerPunishmentOpenApi(registry);
 registerReportOpenApi(registry);
 registerModCaseOpenApi(registry);
 registerChatMessageOpenApi(registry);
+registerDirectMessageOpenApi(registry);
 registerWatchlistOpenApi(registry);
 registerIssuesOpenApi(registry);
 registerMetricsOpenApi(registry);

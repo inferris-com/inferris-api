@@ -11,6 +11,7 @@ export const chatMessageResponseSchema = z
     producerMessageId: z.string(),
     ingestStreamId: z.string().nullable(),
     actorId: z.string().uuid(),
+    recipientActorId: z.string().uuid().nullable().optional(),
     playerId: z.string().uuid().nullable(),
     originServerId: z.string().uuid(),
     channelKey: z.string(),

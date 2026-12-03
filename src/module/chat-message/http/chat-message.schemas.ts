@@ -23,6 +23,10 @@ export const createChatMessageBodySchema = z
     isFlagged: z.boolean().optional().default(false),
   })
   .strict()
+  .refine((body) => body.channelKey !== "direct" && !body.producerMessageId.startsWith("direct:"), {
+    message: "Use the direct messaging endpoint.",
+    path: ["channelKey"],
+  })
   .refine((body) => Boolean(body.actorId) !== Boolean(body.playerId), {
     message: "Provide exactly one of actorId or playerId.",
     path: ["actorId"],

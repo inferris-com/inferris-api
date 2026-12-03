@@ -1,3 +1,4 @@
+import { createDirectMessageRouter } from "@/module/chat-message/http/direct-message.route.js";
 import { createFriendshipRouter } from "@/module/friendship/http/friendship.route.js";
 import { createIssuesRouter } from "@/module/issues/issues.route.js";
 import type { Express, RequestHandler } from "express";
@@ -121,6 +122,16 @@ export function registerAppRoutes(app: Express, dependencies: AppDependencies): 
     createWatchlistRouter(services.watchlist, authRepository),
   );
   app.use("/mod-cases", authenticateRequest, createModCaseRouter(services.modCase, authRepository));
+  app.use(
+    "/chat-messages/direct",
+    authenticateRequest,
+    createDirectMessageRouter(
+      services.directMessage,
+      services.chatMessage,
+      authRepository,
+      rateLimit,
+    ),
+  );
   app.use(
     "/chat-messages",
     authenticateRequest,

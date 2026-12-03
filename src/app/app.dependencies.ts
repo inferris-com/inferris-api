@@ -1,3 +1,6 @@
+import { DirectMessageService } from "@/module/chat-message/direct-message.service.js";
+import { DirectMessageRepository } from "@/module/chat-message/direct-message.repository.js";
+import { DirectMessageRedisDelivery } from "@/module/chat-message/direct-message.redis-delivery.js";
 import { FriendshipService } from "@/module/friendship/friendship.service.js";
 import { FriendshipPgRepository } from "@/module/friendship/persistence/friendship.pg-repository.js";
 import { FriendshipRedisCache } from "@/module/friendship/persistence/friendship.redis-cache.js";
@@ -84,6 +87,7 @@ export type AppDependencies = {
     badge: BadgeService;
     catalog: CatalogService;
     chatMessage: ChatMessageService;
+    directMessage: DirectMessageService;
     metrics: MetricsService;
     modCase: ModCaseService;
     group: GroupService;
@@ -165,6 +169,10 @@ export function createAppDependencies({
       badge: new BadgeService(badgeRepository),
       catalog: new CatalogService(catalogRepository),
       chatMessage: new ChatMessageService(chatMessageRepository, chatMessageBuffer),
+      directMessage: new DirectMessageService(
+        new DirectMessageRepository(database),
+        new DirectMessageRedisDelivery(redisClient),
+      ),
       metrics: new MetricsService(metricsRepository),
       modCase: new ModCaseService(modCaseRepository, new ModCasePublisher(redisClient)),
       group: new GroupService(groupRepository),

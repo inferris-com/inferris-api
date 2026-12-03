@@ -2,6 +2,7 @@ export type BufferedChatMessage = {
   id: string;
   producerMessageId: string;
   actorId: string;
+  recipientActorId?: string | null;
   playerId: string | null;
   originServerId: string;
   channelKey: string;

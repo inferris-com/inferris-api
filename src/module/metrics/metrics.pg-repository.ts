@@ -259,7 +259,8 @@ export class MetricsPgRepository {
           FROM
             chat_messages
           WHERE
-            created_at_ms >= ${startMs}::bigint
+            channel_key <> 'direct'
+            AND created_at_ms >= ${startMs}::bigint
             AND created_at_ms <= ${nowMs}::bigint
           GROUP BY
             1
@@ -383,7 +384,8 @@ export class MetricsPgRepository {
           FROM
             chat_messages
           WHERE
-            origin_server_id = ${serverId}::uuid
+            channel_key <> 'direct'
+            AND origin_server_id = ${serverId}::uuid
             AND created_at_ms >= ${startMs}::bigint
             AND created_at_ms <= ${nowMs}::bigint
           GROUP BY
