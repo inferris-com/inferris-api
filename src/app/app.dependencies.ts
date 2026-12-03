@@ -1,3 +1,6 @@
+import { PlayerSocialService } from "@/module/player/visibility/player-social.service.js";
+import { PlayerVisibilityService } from "@/module/player/visibility/player-visibility.service.js";
+import { PlayerVisibilityRepository } from "@/module/player/visibility/player-visibility.repository.js";
 import { DirectMessageService } from "@/module/chat-message/direct-message.service.js";
 import { DirectMessageRepository } from "@/module/chat-message/direct-message.repository.js";
 import { DirectMessageRedisDelivery } from "@/module/chat-message/direct-message.redis-delivery.js";
@@ -94,6 +97,7 @@ export type AppDependencies = {
     permission: PermissionService;
     player: PlayerService;
     friendship: FriendshipService;
+    playerSocial: PlayerSocialService;
     playerSession: PlayerSessionService;
     punishment: PunishmentService;
     rank: RankService;
@@ -129,6 +133,10 @@ export function createAppDependencies({
   const argusDmRepository = new ArgusDmPgRepository(database);
   const argusUserRepository = new ArgusUserPgRepository(database);
   const authRepository = new AuthRepository(database);
+  const visibility = new PlayerVisibilityService(
+    new PlayerVisibilityRepository(database),
+    authRepository,
+  );
   const auditLogRepository = new AuditLogPgRepository(database);
   const badgeRepository = new BadgePgRepository(database);
   const catalogRepository = new CatalogPgRepository(database);
@@ -154,6 +162,11 @@ export function createAppDependencies({
   const authService = new AuthService(authRepository, redisClient, passwordSecurity);
   const playerService = new PlayerService(playerRepository, new PlayerPublisher(redisClient));
 
+  const friendship = new FriendshipService(
+    new FriendshipPgRepository(database),
+    new FriendshipPublisher(redisClient),
+    friendshipCache,
+  );
   return {
     authRepository,
     authenticateRequest: authenticate(authService),
@@ -170,7 +183,7 @@ export function createAppDependencies({
       catalog: new CatalogService(catalogRepository),
       chatMessage: new ChatMessageService(chatMessageRepository, chatMessageBuffer),
       directMessage: new DirectMessageService(
-        new DirectMessageRepository(database),
+        new DirectMessageRepository(database, visibility),
         new DirectMessageRedisDelivery(redisClient),
       ),
       metrics: new MetricsService(metricsRepository),
@@ -178,11 +191,8 @@ export function createAppDependencies({
       group: new GroupService(groupRepository),
       permission: new PermissionService(permissionRepository),
       player: playerService,
-      friendship: new FriendshipService(
-        new FriendshipPgRepository(database),
-        new FriendshipPublisher(redisClient),
-        friendshipCache,
-      ),
+      friendship,
+      playerSocial: new PlayerSocialService(visibility, friendship),
       playerSession: new PlayerSessionService(playerSessionRepository),
       punishment: new PunishmentService(punishmentRepository, new PunishmentPublisher(redisClient)),
       rank: new RankService(rankRepository),

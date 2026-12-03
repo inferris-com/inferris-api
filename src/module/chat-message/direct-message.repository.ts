@@ -1,18 +1,26 @@
 import type { DbExecutor } from "@/db/index.js";
-import { config } from "@/config.js";
+import {
+  PlayerVisibilityRepository,
+  type PlayerRoute,
+} from "@/module/player/visibility/player-visibility.repository.js";
+import { AuthRepository } from "@/module/auth/auth.repository.js";
+import { PlayerVisibilityService } from "@/module/player/visibility/player-visibility.service.js";
 import type { DirectModeration } from "./direct-message.moderation.js";
 import type { MessagePolicy } from "./http/direct-message.schemas.js";
 
 export type DirectPlayer = { id: string; actorId: string; mojangId: string; username: string };
-export type DirectRoute = {
-  playerId: string;
-  mojangId: string;
-  proxyServerId: string;
-  networkSessionId: string;
-};
+export type DirectRoute = PlayerRoute;
 
 export class DirectMessageRepository {
-  constructor(private readonly db: DbExecutor) {}
+  readonly visibility: PlayerVisibilityService;
+  constructor(
+    private readonly db: DbExecutor,
+    visibility?: PlayerVisibilityService,
+  ) {
+    this.visibility =
+      visibility ??
+      new PlayerVisibilityService(new PlayerVisibilityRepository(db), new AuthRepository(db));
+  }
 
   async player(id: string): Promise<DirectPlayer | undefined> {
     return this.db
@@ -23,31 +31,8 @@ export class DirectMessageRepository {
       .executeTakeFirst();
   }
 
-  async route(id: string): Promise<DirectRoute | undefined> {
-    return this.db
-      .selectFrom("network_sessions_current as nc")
-      .innerJoin("network_sessions as ns", "ns.id", "nc.network_session_id")
-      .innerJoin("server_instances as si", "si.id", "ns.proxy_server_instance_id")
-      .innerJoin("players as p", "p.id", "nc.player_id")
-      .select([
-        "nc.player_id as playerId",
-        "p.mojang_id as mojangId",
-        "nc.proxy_server_id as proxyServerId",
-        "nc.network_session_id as networkSessionId",
-      ])
-      .where("nc.player_id", "=", id)
-      .whereRef("ns.player_id", "=", "nc.player_id")
-      .whereRef("ns.proxy_server_id", "=", "nc.proxy_server_id")
-      .whereRef("si.server_id", "=", "nc.proxy_server_id")
-      .where("p.deleted_at_ms", "is", null)
-      .where("ns.disconnected_at_ms", "is", null)
-      .where("si.state", "in", ["active", "draining"])
-      .where(
-        "si.last_heartbeat_at_ms",
-        ">=",
-        String(Date.now() - config.minecraft.heartbeatStaleSeconds * 1000),
-      )
-      .executeTakeFirst();
+  route(id: string): Promise<DirectRoute | undefined> {
+    return this.visibility.route(id);
   }
 
   async muted(actorId: string): Promise<boolean> {
@@ -66,7 +51,7 @@ export class DirectMessageRepository {
   }
 
   async mayContact(sender: string, recipient: string): Promise<boolean> {
-    const [ignore, vanish, policy] = await Promise.all([
+    const [ignore, policy] = await Promise.all([
       this.db
         .selectFrom("player_message_ignores")
         .select("player_id")
@@ -77,14 +62,9 @@ export class DirectMessageRepository {
           ]),
         )
         .executeTakeFirst(),
-      this.db
-        .selectFrom("player_vanishes")
-        .select("player_id")
-        .where("player_id", "=", recipient)
-        .executeTakeFirst(),
       this.policy(recipient),
     ]);
-    if (ignore || vanish || policy === "nobody") return false;
+    if (ignore || policy === "nobody") return false;
     if (policy === "everyone") return true;
     return Boolean(
       await this.db

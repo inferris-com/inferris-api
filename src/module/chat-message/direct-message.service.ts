@@ -34,14 +34,21 @@ export class DirectMessageService {
   ) {}
 
   async send(session: DirectSession, input: SendDirectMessageInput) {
-    const otherId = (
-      input.recipientPlayerId ?? (await this.delivery.lastCorrespondent(session.playerId))
-    )?.toLowerCase();
-    if (!otherId)
+    const viewer = await this.repo.visibility.policy(session);
+    const reply =
+      !input.recipientName && !input.recipientPlayerId
+        ? await this.delivery.lastCorrespondent(session.playerId)
+        : null;
+    if (!input.recipientName && !input.recipientPlayerId && !reply)
       throw new ValidationError({
         code: "DIRECT_NO_CORRESPONDENT",
         message: "You have nobody to reply to yet.",
       });
+    const target = input.recipientPlayerId
+      ? await this.repo.visibility.resolveId(viewer, input.recipientPlayerId.toLowerCase())
+      : await this.repo.visibility.resolve(viewer, input.recipientName ?? reply!.name);
+    if (!target || (reply && target.subject.id !== reply.playerId)) throw unavailable();
+    const otherId = target.subject.id;
     if (otherId === session.playerId)
       throw new ValidationError({ code: "DIRECT_SELF", message: "You cannot message yourself." });
     const [sender, senderRoute] = await Promise.all([
@@ -86,8 +93,9 @@ export class DirectMessageService {
     if (saved.verdict === "deny")
       return {
         messageId: saved.id,
-        recipientPlayerId: recipient.id,
-        recipientUsername: recipient.username,
+        recipientPlayerId: target.presented.playerId,
+        recipientUsername: target.presented.username,
+        recipientActualUsername: target.presented.actualUsername,
         delivery: "blocked" as const,
       };
     let confirmed = false;
@@ -97,6 +105,7 @@ export class DirectMessageService {
           ...route,
           messageId: saved.id,
           senderPlayerId: session.playerId,
+          recipientName: target.presented.username,
         });
       // Bound the wait: a missing subscriber/disconnect must never be represented as successful delivery.
       const deadline = Date.now() + 2000;
@@ -110,8 +119,9 @@ export class DirectMessageService {
     }
     return {
       messageId: saved.id,
-      recipientPlayerId: recipient.id,
-      recipientUsername: recipient.username,
+      recipientPlayerId: target.presented.playerId,
+      recipientUsername: target.presented.username,
+      recipientActualUsername: target.presented.actualUsername,
       delivery: confirmed ? ("delivered" as const) : ("unconfirmed" as const),
     };
   }
@@ -139,11 +149,24 @@ export class DirectMessageService {
       !(await this.repo.mayContact(row.senderPlayerId, session.playerId))
     )
       throw invalidDelivery();
-    if (!(await this.delivery.claim(delivery))) throw invalidDelivery();
+    const sender = await this.repo.visibility.subject(row.senderPlayerId);
+    if (!sender) throw invalidDelivery();
+    const senderPolicy = await this.repo.visibility.policy({
+      playerId: sender.id,
+      actorId: sender.actorId,
+    });
+    const recipient = await this.repo.visibility.resolve(senderPolicy, delivery.recipientName);
+    if (recipient?.subject.id !== session.playerId) throw invalidDelivery();
+    const presented = this.repo.visibility.present(
+      await this.repo.visibility.policy(session),
+      sender,
+    );
+    if (!(await this.delivery.claim(delivery, presented.username))) throw invalidDelivery();
     return {
       messageId: row.id,
-      senderPlayerId: row.senderPlayerId,
-      senderUsername: row.senderUsername,
+      senderPlayerId: presented.playerId,
+      senderUsername: presented.username,
+      senderActualUsername: presented.actualUsername,
       message: row.message,
     };
   }

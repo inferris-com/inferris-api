@@ -31,7 +31,7 @@ export function registerDirectMessageOpenApi(registry: OpenAPIRegistry) {
     operationId: "sendDirectMessage",
     summary: "Send a direct message or reply",
     description:
-      "Sender and origin are derived from the Minecraft session. Omitting recipientPlayerId replies to the last acknowledged correspondent. The result distinguishes proxy acknowledgement from unconfirmed delivery.",
+      "Sender and origin are derived from the Minecraft session. Use recipientName to resolve a visible nickname or username. Omitting both recipient fields replies to the last acknowledged correspondent. IDs and actual usernames are withheld when the viewer cannot see through a nickname. The result distinguishes proxy acknowledgement from unconfirmed delivery.",
     request: { body: { content: { "application/json": jsonBody(sendDirectMessageSchema) } } },
     responses: { "201": successResponse(directSendResponseSchema), ...standardErrorResponses },
   });
