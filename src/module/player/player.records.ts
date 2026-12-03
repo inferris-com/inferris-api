@@ -13,7 +13,7 @@ export type PlayerIdentityRecord = Pick<
 >;
 
 export type PlayerSummaryRecord = PlayerIdentityRecord &
-  Pick<Selectable<Players>, "flags" | "orbs" | "active_channel_key">;
+  Pick<Selectable<Players>, "orbs" | "active_channel_key"> & { flags: string };
 
 export type PlayerSearchRecord = PlayerIdentityRecord & Pick<Selectable<Players>, "deleted_at_ms">;
 

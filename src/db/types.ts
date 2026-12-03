@@ -51,6 +51,8 @@ export type PermissionEffect = "allow" | "deny";
 
 export type Platform = "argus" | "bot" | "discord" | "minecraft" | "other";
 
+export type PlayerFlagSource = "assigned" | "derived";
+
 export type PrincipalType = "argus_user" | "discord_bot" | "internal_worker" | "minecraft_session" | "server_api_key" | "server_instance" | "service_actor_api_key" | "system" | "unknown" | "user_api_key";
 
 export type Punishment = "ban" | "kick" | "mute" | "warn";
@@ -404,6 +406,12 @@ export interface PlayerBadges {
   source: string | null;
 }
 
+export interface PlayerFlagAssignments {
+  flag_key: string;
+  player_id: string;
+  source: Generated<PlayerFlagSource>;
+}
+
 export interface PlayerFlagDefinitions {
   bit_position: number;
   created_at_ms: Generated<Int8>;
@@ -411,6 +419,7 @@ export interface PlayerFlagDefinitions {
   flag_key: string;
   is_active: Generated<boolean>;
   label: string;
+  source: PlayerFlagSource;
   updated_at_ms: Int8 | null;
 }
 
@@ -450,7 +459,6 @@ export interface Players {
   created_at_ms: Generated<Int8>;
   deleted_at_ms: Int8 | null;
   deleted_reason: string | null;
-  flags: Int8;
   id: Generated<string>;
   last_seen_at_ms: Int8 | null;
   last_server_id: string | null;
@@ -681,6 +689,7 @@ export interface DB {
   permission_nodes: PermissionNodes;
   permission_policies: PermissionPolicies;
   player_badges: PlayerBadges;
+  player_flag_assignments: PlayerFlagAssignments;
   player_flag_definitions: PlayerFlagDefinitions;
   player_nicknames: PlayerNicknames;
   player_profiles: PlayerProfiles;

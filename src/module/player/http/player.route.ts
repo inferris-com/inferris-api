@@ -20,6 +20,7 @@ import {
   listPlayerFlagDefinitionsQuerySchema,
   listPlayersQuerySchema,
   playerBadgeAssignmentParamsSchema,
+  playerFlagAssignmentParamsSchema,
   playerIdParamsSchema,
   playerMojangIdParamsSchema,
   playerRankAssignmentParamsSchema,
@@ -188,6 +189,24 @@ export function createPlayerRouter(service: PlayerService, authRepository: AuthR
         });
       },
     ),
+  );
+  router.put(
+    "/:playerId/flags/:flagKey",
+    writePlayers,
+    auditMutation(authRepository, "players.flags.assign"),
+    ...validatedRoute({ params: playerFlagAssignmentParamsSchema }, async (req, res) => {
+      await service.setFlagAssignment(req.params.playerId, req.params.flagKey, true);
+      res.status(204).send();
+    }),
+  );
+  router.delete(
+    "/:playerId/flags/:flagKey",
+    writePlayers,
+    auditMutation(authRepository, "players.flags.remove"),
+    ...validatedRoute({ params: playerFlagAssignmentParamsSchema }, async (req, res) => {
+      await service.setFlagAssignment(req.params.playerId, req.params.flagKey, false);
+      res.status(204).send();
+    }),
   );
   router.put(
     "/:playerId/ranks/:groupKey/:rankKey",

@@ -13,6 +13,7 @@ export function toPlayerFlagDefinitionResponse(
 ): PlayerFlagDefinitionResponse {
   return {
     key: definition.flag_key,
+    source: definition.source,
     bitPosition: definition.bit_position,
     bitValue: bitValueFor(definition.bit_position).toString(),
     label: definition.label,

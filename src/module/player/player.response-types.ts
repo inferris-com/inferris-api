@@ -33,11 +33,7 @@ export const playerSummaryResponseSchema = z
     mojangId: z.string().uuid(),
     actorId: z.string().uuid(),
     username: z.string(),
-    flags: z
-      .string()
-      .describe(
-        "Effective bitmask: stored non-derived flags plus projected staff, nickname, punishment, and watchlist state.",
-      ),
+    flags: z.string().describe("Effective bitmask of active assigned and derived player flags."),
     orbs: z.string(),
     chatChannel: z.string(),
   })
@@ -56,6 +52,7 @@ export const playerSearchResultResponseSchema = z
 export const playerFlagDefinitionResponseSchema = z
   .object({
     key: z.string(),
+    source: z.enum(["assigned", "derived"]),
     bitPosition: z.number().int(),
     bitValue: z.string(),
     label: z.string(),
@@ -80,11 +77,7 @@ export const playerResponseSchema = z
     actorId: z.string().uuid(),
 
     username: z.string(),
-    flags: z
-      .string()
-      .describe(
-        "Effective bitmask: stored non-derived flags plus projected staff, nickname, punishment, and watchlist state.",
-      ),
+    flags: z.string().describe("Effective bitmask of active assigned and derived player flags."),
     orbs: z.string(),
     chatChannel: z.string(),
 

@@ -5,6 +5,10 @@ export const playerIdParamsSchema = z.object({
   playerId: z.guid({ message: "Invalid player UUID format." }),
 });
 
+export const playerFlagAssignmentParamsSchema = playerIdParamsSchema.extend({
+  flagKey: z.string().trim().min(1).max(64),
+});
+
 export const playerMojangIdParamsSchema = z.object({
   mojangId: z.guid({ message: "Invalid Mojang UUID format." }),
 });
@@ -94,10 +98,9 @@ export const createPlayerBodySchema = z
 
     username: UsernameSchema,
 
-    // DB has no default for flags, so we should intentionally supply it.
     flags: playerFlagMaskSchema
       .describe(
-        "Stored flags. Derived STAFF, NICKED, MUTED, BANNED and WATCHLISTED bits are ignored on write. VANISHED remains stored.",
+        "Legacy assignment mask. Only active assigned flag definitions are accepted; derived and unknown bits are ignored.",
       )
       .default("0"),
 
@@ -112,7 +115,9 @@ export const updatePlayerBodySchema = z
     username: UsernameSchema.optional(),
 
     flags: playerFlagMaskSchema
-      .describe("Stored flags. Derived bits are ignored on write.")
+      .describe(
+        "Legacy replacement of active assigned flags. Prefer individual flag assignment endpoints; derived and unknown bits are ignored.",
+      )
       .optional(),
 
     orbs: BigIntStringSchema.optional(),

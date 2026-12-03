@@ -22,8 +22,7 @@ import type {
 } from "./player.records.js";
 
 export type CreatePlayerResult =
-  | { status: "created"; player: PlayerDetailsRecord }
-  | { status: "player_exists" };
+  { status: "created"; player: PlayerDetailsRecord } | { status: "player_exists" };
 
 export type CreateBadgeAssignmentResult =
   | { status: "player_not_found" }
@@ -31,9 +30,7 @@ export type CreateBadgeAssignmentResult =
   | { status: "assigned"; badge: PlayerBadgeRow };
 
 export type DeleteBadgeAssignmentResult =
-  | { status: "player_not_found" }
-  | { status: "badge_not_found" }
-  | { status: "deleted" };
+  { status: "player_not_found" } | { status: "badge_not_found" } | { status: "deleted" };
 
 export type AssignNicknameResult =
   | { status: "player_not_found" }
@@ -88,4 +85,9 @@ export interface PlayerRepository {
   updatePlayer(id: string, input: PlayerPatch): Promise<PlayerDetailsRecord | null>;
   deletePlayer(id: string): Promise<boolean>;
   listFlagDefinitions(includeInactive: boolean): Promise<PlayerFlagDefinition[]>;
+  setFlagAssignment(
+    playerId: string,
+    flagKey: string,
+    assigned: boolean,
+  ): Promise<"updated" | "player_not_found" | "flag_not_found" | "flag_derived" | "flag_inactive">;
 }

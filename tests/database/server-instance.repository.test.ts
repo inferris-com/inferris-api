@@ -58,7 +58,6 @@ databaseTests("server instance session transactions (PostgreSQL)", () => {
         actor_id: actor.id,
         mojang_id: randomUUID(),
         username: "TransactionPlayer",
-        flags: "0",
       })
       .returning(["id", "mojang_id"])
       .executeTakeFirstOrThrow();

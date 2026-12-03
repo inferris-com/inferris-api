@@ -146,6 +146,29 @@ export class PlayerService {
     return definitions.map(toPlayerFlagDefinitionResponse);
   }
 
+  async setFlagAssignment(playerId: string, flagKey: string, assigned: boolean): Promise<void> {
+    const key = flagKey.trim().toUpperCase();
+    const result = await this.repository.setFlagAssignment(playerId, key, assigned);
+    if (result === "player_not_found") throw new PlayerNotFoundError(playerId);
+    if (result === "flag_not_found") {
+      throw new NotFoundError({
+        code: "PLAYER_FLAG_NOT_FOUND",
+        message: "Player flag definition not found.",
+        details: { flagKey: key },
+      });
+    }
+    if (result === "flag_derived" || result === "flag_inactive") {
+      throw new ValidationError({
+        code: result === "flag_derived" ? "PLAYER_FLAG_DERIVED" : "PLAYER_FLAG_INACTIVE",
+        message:
+          result === "flag_derived"
+            ? "Derived flags cannot be explicitly assigned or removed."
+            : "Inactive flags cannot be assigned.",
+        details: { flagKey: key },
+      });
+    }
+  }
+
   async encodeFlags(query: {
     includeInactive: boolean;
     flags: string[];

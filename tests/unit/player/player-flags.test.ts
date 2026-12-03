@@ -15,6 +15,7 @@ import {
 const definitions: PlayerFlagDefinition[] = [
   {
     flag_key: "STAFF",
+    source: "derived",
     bit_position: 0,
     label: "Staff",
     description: null,
@@ -24,6 +25,7 @@ const definitions: PlayerFlagDefinition[] = [
   },
   {
     flag_key: "VANISHED",
+    source: "assigned",
     bit_position: 1,
     label: "Vanished",
     description: null,
@@ -33,6 +35,7 @@ const definitions: PlayerFlagDefinition[] = [
   },
   {
     flag_key: "ARGUS_ACCESS",
+    source: "derived",
     bit_position: 20,
     label: "Argus Access",
     description: null,
@@ -59,7 +62,10 @@ describe("player flags", () => {
 
     expect(response.value).toBe("3");
     expect(response.binary).toBe("0b11");
-    expect(response.flags.map((flag) => flag.key)).toEqual(["STAFF", "VANISHED"]);
+    expect(response.flags.map((flag) => [flag.key, flag.source])).toEqual([
+      ["STAFF", "derived"],
+      ["VANISHED", "assigned"],
+    ]);
   });
 
   test("encodePlayerFlags rejects unknown flag keys", () => {

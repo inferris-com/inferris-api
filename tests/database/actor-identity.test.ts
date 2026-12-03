@@ -58,9 +58,21 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       .insertInto("player_flag_definitions")
       .values(
         ["STAFF", "VANISHED", "NICKED", "MUTED", "BANNED", "WATCHLISTED"].map(
-          (flag_key, bit_position) => ({ flag_key, bit_position, label: flag_key }),
+          (flag_key, bit_position) => ({
+            flag_key,
+            bit_position,
+            label: flag_key,
+            source: flag_key === "VANISHED" ? ("assigned" as const) : ("derived" as const),
+          }),
         ),
       )
+      .execute();
+    await db
+      .insertInto("player_flag_definitions")
+      .values([
+        { flag_key: "ARGUS_ACCESS", bit_position: 20, label: "ARGUS_ACCESS", source: "derived" },
+        { flag_key: "TEST_HIGH", bit_position: 62, label: "TEST_HIGH", source: "assigned" },
+      ])
       .execute();
     await db.insertInto("chat_channels").values({ key: "global" }).execute();
     await db.insertInto("groups").values({ key: "test", label: "Test" }).execute();
@@ -410,23 +422,37 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     expect(restored?.profile).toMatchObject({ bio: "Preserved" });
   });
 
-  test("effective flags follow authoritative state in list and detail, preserving unmanaged bits", async () => {
+  test("effective flags follow authoritative state in list and detail, combining defined assigned flags with derived flags", async () => {
     const highBit = 1n << 62n;
     const stored = highBit | 2n;
     const player = await service.createPlayer({
       mojangId: randomUUID(),
       username: "FlagProjection",
       chatChannel: "global",
-      flags: (highBit | 63n).toString(),
+      flags: (highBit | 63n | (1n << 61n)).toString(),
     });
     expect(player.flags).toBe(stored.toString());
 
-    // Legacy stale bits must be removed on read even before the next write.
-    await db
-      .updateTable("players")
-      .set({ flags: (highBit | 63n).toString() })
-      .where("id", "=", player.id)
-      .execute();
+    // Unknown and derived bits are not persisted. The database also rejects direct
+    // assignments of derived or undefined definitions.
+    const assignedKeys = async () =>
+      (
+        await db
+          .selectFrom("player_flag_assignments")
+          .select("flag_key")
+          .where("player_id", "=", player.id)
+          .orderBy("flag_key")
+          .execute()
+      ).map((row) => row.flag_key);
+    expect(await assignedKeys()).toEqual(["TEST_HIGH", "VANISHED"]);
+    for (const flag_key of ["STAFF", "UNKNOWN"]) {
+      await expect(
+        db
+          .insertInto("player_flag_assignments")
+          .values({ player_id: player.id, flag_key })
+          .execute(),
+      ).rejects.toMatchObject({ code: "23503" });
+    }
 
     async function expectFlags(bits: bigint) {
       const expected = (stored | bits).toString();
@@ -514,12 +540,6 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
         .set({ is_active: true, bit_position: 12 })
         .where("flag_key", "=", "STAFF")
         .execute();
-      // Old bit 0 is now unknown; clear it so this test observes the new catalog position.
-      await db
-        .updateTable("players")
-        .set({ flags: stored.toString() })
-        .where("id", "=", player.id)
-        .execute();
       await expectFlags(4096n);
     } finally {
       await db
@@ -532,15 +552,54 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     expect(
       (await service.updatePlayer(player.id, { flags: (highBit | 63n).toString() })).flags,
     ).toBe((stored | 1n).toString());
-    expect(
-      (
-        await db
-          .selectFrom("players")
-          .select("flags")
-          .where("id", "=", player.id)
-          .executeTakeFirstOrThrow()
-      ).flags,
-    ).toBe(stored.toString());
+    expect(await assignedKeys()).toEqual(["TEST_HIGH", "VANISHED"]);
+
+    // Assigned definitions also follow catalog activation and bit-position changes,
+    // without reassigning players or retaining old bits.
+    await db
+      .updateTable("player_flag_definitions")
+      .set({ is_active: false })
+      .where("flag_key", "=", "TEST_HIGH")
+      .execute();
+    try {
+      expect((await service.getPlayer(player.id)).flags).toBe("3");
+      await service.updatePlayer(player.id, { flags: "3" });
+      expect(await assignedKeys()).toEqual(["TEST_HIGH", "VANISHED"]);
+      await expect(service.setFlagAssignment(player.id, "TEST_HIGH", true)).rejects.toMatchObject({
+        code: "PLAYER_FLAG_INACTIVE",
+      });
+      await db
+        .updateTable("player_flag_definitions")
+        .set({ is_active: true, bit_position: 60 })
+        .where("flag_key", "=", "TEST_HIGH")
+        .execute();
+      expect((await service.getPlayer(player.id)).flags).toBe(((1n << 60n) | 3n).toString());
+    } finally {
+      await db
+        .updateTable("player_flag_definitions")
+        .set({ is_active: true, bit_position: 62 })
+        .where("flag_key", "=", "TEST_HIGH")
+        .execute();
+    }
+
+    await expect(service.setFlagAssignment(player.id, "STAFF", true)).rejects.toMatchObject({
+      code: "PLAYER_FLAG_DERIVED",
+    });
+    await expect(service.setFlagAssignment(player.id, "UNKNOWN", true)).rejects.toMatchObject({
+      code: "PLAYER_FLAG_NOT_FOUND",
+    });
+    await Promise.all([
+      service.setFlagAssignment(player.id, "vanished", false),
+      service.setFlagAssignment(player.id, "TEST_HIGH", false),
+    ]);
+    expect(await assignedKeys()).toEqual([]);
+    await Promise.all([
+      service.setFlagAssignment(player.id, "VANISHED", true),
+      service.setFlagAssignment(player.id, "TEST_HIGH", true),
+      service.setFlagAssignment(player.id, "VANISHED", true),
+    ]);
+    expect(await assignedKeys()).toEqual(["TEST_HIGH", "VANISHED"]);
+    expect((await service.getPlayer(player.id)).flags).toBe((stored | 1n).toString());
   });
 
   test("identity provisioning serializes concurrent joins for the same Mojang ID", async () => {

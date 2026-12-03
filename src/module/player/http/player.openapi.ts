@@ -29,6 +29,7 @@ import {
   listPlayerFlagDefinitionsQuerySchema,
   listPlayersQuerySchema,
   playerBadgeAssignmentParamsSchema,
+  playerFlagAssignmentParamsSchema,
   playerIdParamsSchema,
   playerMojangIdParamsSchema,
   playerRankAssignmentParamsSchema,
@@ -180,6 +181,31 @@ export function registerPlayerOpenApi(registry: OpenAPIRegistry) {
       "201": successResponse(playerResponseSchema, "Player created"),
       ...standardErrorResponses,
     },
+  });
+
+  registry.registerPath({
+    method: "put",
+    path: "/players/{playerId}/flags/{flagKey}",
+    tags: ["Players"],
+    security: userOrServiceSecurity,
+    summary: "Assign an active player flag",
+    description: "Idempotent. Only active assigned definitions can be explicitly assigned.",
+    operationId: "assignPlayerFlag",
+    request: { params: playerFlagAssignmentParamsSchema },
+    responses: { "204": noContentResponse, ...standardErrorResponses },
+  });
+
+  registry.registerPath({
+    method: "delete",
+    path: "/players/{playerId}/flags/{flagKey}",
+    tags: ["Players"],
+    security: userOrServiceSecurity,
+    summary: "Remove a player flag assignment",
+    description:
+      "Idempotent. Removes an explicit assignment, including inactive definitions; derived flags cannot be removed.",
+    operationId: "removePlayerFlagAssignment",
+    request: { params: playerFlagAssignmentParamsSchema },
+    responses: { "204": noContentResponse, ...standardErrorResponses },
   });
 
   registry.registerPath({

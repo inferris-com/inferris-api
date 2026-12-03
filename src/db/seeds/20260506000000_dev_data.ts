@@ -887,7 +887,7 @@ const seed = {
           mojang_id: "30000000-0000-0000-0000-000000000003",
           actor_id: ids.actors.dummy,
           username: "Dummy",
-          flags: 33792,
+
           orbs: 0,
           active_channel_key: "testing",
         },
@@ -896,21 +896,19 @@ const seed = {
           mojang_id: "30000000-0000-0000-0000-000000000004",
           actor_id: ids.actors.moderatorDummy,
           username: "ModDummy",
-          flags: "1048583", // STAFF, VANISHED, NICKED, ARGUS_ACCESS
         },
         {
           id: ids.players.adminDummy,
           mojang_id: "30000000-0000-0000-0000-000000000005",
           actor_id: ids.actors.adminDummy,
           username: "AdminDummy",
-          flags: "1048583", // STAFF, VANISHED, NICKED, ARGUS_ACCESS
         },
         {
           id: ids.players.refrizor,
           mojang_id: "30000000-0000-0000-0000-000000000007",
           actor_id: ids.actors.refrizor,
           username: "Refrizor",
-          flags: 36700163, // STAFF, VANISHED, ARGUS_ACCESS, COOL
+
           orbs: 500,
           active_channel_key: "global",
         },
@@ -975,36 +973,42 @@ const seed = {
         // Staff / moderation
         {
           flag_key: "STAFF",
+          source: "derived",
           bit_position: 0,
           label: "Staff",
           description: "Player is an official staff member",
         },
         {
           flag_key: "VANISHED",
+          source: "assigned",
           bit_position: 1,
           label: "Vanished",
           description: "Player is currently vanished",
         },
         {
           flag_key: "NICKED",
+          source: "derived",
           bit_position: 2,
           label: "Nicked",
           description: "Player is currently nicked",
         },
         {
           flag_key: "MUTED",
+          source: "derived",
           bit_position: 3,
           label: "Muted",
           description: "Player is currently muted",
         },
         {
           flag_key: "BANNED",
+          source: "derived",
           bit_position: 4,
           label: "Banned",
           description: "Player is currently banned",
         },
         {
           flag_key: "WATCHLISTED",
+          source: "derived",
           bit_position: 5,
           label: "Watchlisted",
           description: "Player has an active staff watchlist entry",
@@ -1013,30 +1017,35 @@ const seed = {
         // Account state
         {
           flag_key: "DISABLED",
+          source: "assigned",
           bit_position: 6,
           label: "Disabled",
           description: "Account is disabled",
         },
         {
           flag_key: "DELETED",
+          source: "assigned",
           bit_position: 7,
           label: "Deleted",
           description: "Account is deleted",
         },
         {
           flag_key: "SELF_DELETED",
+          source: "assigned",
           bit_position: 8,
           label: "Self Deleted",
           description: "Account was deleted by the player",
         },
         {
           flag_key: "UNDERAGE_DELETED",
+          source: "assigned",
           bit_position: 9,
           label: "Underage Deleted (<17)",
           description: "Account was deleted due to underage requirements",
         },
         {
           flag_key: "QUARANTINED",
+          source: "assigned",
           bit_position: 10,
           label: "Quarantined",
           description: "Account may be a spammer and is quarantined",
@@ -1045,12 +1054,14 @@ const seed = {
         // Notifications
         {
           flag_key: "UNREAD_PUNISHMENTS",
+          source: "assigned",
           bit_position: 11,
           label: "Unread Punishments",
           description: "Player has unread punishments",
         },
         {
           flag_key: "UNREAD_NOTIFICATIONS",
+          source: "assigned",
           bit_position: 12,
           label: "Unread Notifications",
           description: "Player has unread notifications",
@@ -1059,18 +1070,21 @@ const seed = {
         // System accounts
         {
           flag_key: "SYSTEM",
+          source: "assigned",
           bit_position: 13,
           label: "System",
           description: "System account",
         },
         {
           flag_key: "TEST_ACCOUNT",
+          source: "assigned",
           bit_position: 14,
           label: "Test Account",
           description: "This is a facade account used for development and testing",
         },
         {
           flag_key: "MIGRATING",
+          source: "assigned",
           bit_position: 15,
           label: "Migrating",
           description: "Player account is currently undergoing data migration",
@@ -1079,28 +1093,46 @@ const seed = {
         // External / internal access
         {
           flag_key: "ARGUS_ACCESS",
+          source: "derived",
           bit_position: 20,
           label: "Argus Access",
           description: "Player has an Argus account",
         },
         {
           flag_key: "TESTER",
+          source: "assigned",
           bit_position: 21,
           label: "Tester",
           description: "Player is a tester",
         },
         {
           flag_key: "COOL",
+          source: "assigned",
           bit_position: 25,
           label: "Cool",
           description: "This person is cool",
         },
         {
           flag_key: "COLLABORATOR",
+          source: "assigned",
           bit_position: 50,
           label: "Collaborator",
           description: "Player is an authorized collaborator.",
         },
+      ])
+      .execute();
+
+    // Preserve the explicit bits in the old fixtures; derived flags come from their domain tables.
+    await db
+      .insertInto("player_flag_assignments")
+      .values([
+        { player_id: ids.players.dummy, flag_key: "QUARANTINED" },
+        { player_id: ids.players.dummy, flag_key: "MIGRATING" },
+        { player_id: ids.players.moderatorDummy, flag_key: "VANISHED" },
+        { player_id: ids.players.adminDummy, flag_key: "VANISHED" },
+        { player_id: ids.players.refrizor, flag_key: "VANISHED" },
+        { player_id: ids.players.refrizor, flag_key: "TESTER" },
+        { player_id: ids.players.refrizor, flag_key: "COOL" },
       ])
       .execute();
 

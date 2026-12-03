@@ -5,7 +5,7 @@ import type { DB } from "@/db/types.js";
 import { isPgErrorCode, PgErrorCode } from "@/shared/db/pg-error.utils.js";
 import type { PlayerFlagDefinition } from "../player-flags.js";
 import { PlayerUsernameConflictError } from "../player.errors.js";
-import { effectivePlayerFlags, storedPlayerFlags } from "./player.flag-projection.js";
+import { effectivePlayerFlags } from "./player.flag-projection.js";
 import { PlayerAssignmentPgRepository } from "./player.assignments.pg-repository.js";
 import { PlayerNicknamePgRepository } from "./player.nicknames.pg-repository.js";
 import { PlayerProfilePgRepository } from "./player.profile.pg-repository.js";
@@ -54,7 +54,6 @@ export class PlayerPgRepository implements PlayerRepository {
         }
 
         return this.createPlayerWithActorAndProfile(trx, input, {
-          flags: "0",
           last_seen_at_ms: sql`get_unix_ms ()`,
           last_server_id: input.serverId,
         });
@@ -84,7 +83,6 @@ export class PlayerPgRepository implements PlayerRepository {
         "players.username",
         "players.orbs",
         "players.active_channel_key",
-        "players.flags",
       ])
       .$if(username !== undefined, (qb) => qb.where("players.username", "ilike", `%${username}%`))
       .where("players.deleted_at_ms", "is", null)
@@ -176,11 +174,11 @@ export class PlayerPgRepository implements PlayerRepository {
 
         const player = await this.createPlayerWithActorAndProfile(trx, input, {
           ...(input.id ? { id: input.id } : {}),
-          flags: storedPlayerFlags(input.flags),
           ...(input.orbs !== undefined ? { orbs: input.orbs } : {}),
           active_channel_key: input.chatChannel,
         });
 
+        await this.replaceAssignedFlags(trx, player.id, input.flags);
         return { status: "created", player: await this.loadPlayerDetailsOrThrow(trx, player.id) };
       })
       .catch(rethrowIdentityConflict);
@@ -194,7 +192,6 @@ export class PlayerPgRepository implements PlayerRepository {
 
         const patch: UpdateObject<DB, "players"> = {
           username: input.username,
-          flags: input.flags === undefined ? undefined : storedPlayerFlags(input.flags),
           orbs: input.orbs,
           active_channel_key: input.chatChannel,
           last_seen_at_ms: input.lastSeenAtMs,
@@ -208,6 +205,8 @@ export class PlayerPgRepository implements PlayerRepository {
             .where("id", "=", id)
             .executeTakeFirstOrThrow();
         }
+
+        if (input.flags !== undefined) await this.replaceAssignedFlags(trx, id, input.flags);
 
         return this.loadPlayerDetailsOrThrow(trx, id);
       })
@@ -234,12 +233,69 @@ export class PlayerPgRepository implements PlayerRepository {
       .execute();
   }
 
+  async setFlagAssignment(playerId: string, flagKey: string, assigned: boolean) {
+    return this.db.transaction().execute(async (trx) => {
+      if (!(await lockActivePlayer(trx, playerId))) return "player_not_found" as const;
+      const definition = await trx
+        .selectFrom("player_flag_definitions")
+        .select(["source", "is_active"])
+        .where("flag_key", "=", flagKey)
+        .forShare()
+        .executeTakeFirst();
+      if (!definition) return "flag_not_found" as const;
+      if (definition.source !== "assigned") return "flag_derived" as const;
+      if (assigned && !definition.is_active) return "flag_inactive" as const;
+
+      if (assigned) {
+        await trx
+          .insertInto("player_flag_assignments")
+          .values({ player_id: playerId, flag_key: flagKey })
+          .onConflict((oc) => oc.columns(["player_id", "flag_key"]).doNothing())
+          .execute();
+      } else {
+        await trx
+          .deleteFrom("player_flag_assignments")
+          .where("player_id", "=", playerId)
+          .where("flag_key", "=", flagKey)
+          .execute();
+      }
+      return "updated" as const;
+    });
+  }
+
+  /** Legacy mask replacement: only active, explicitly assignable definitions are writable. */
+  private async replaceAssignedFlags(trx: Transaction<DB>, playerId: string, value: string) {
+    await trx
+      .deleteFrom("player_flag_assignments")
+      .where("player_id", "=", playerId)
+      .where("flag_key", "in", (eb) =>
+        eb.selectFrom("player_flag_definitions").select("flag_key").where("is_active", "=", true),
+      )
+      .execute();
+    await trx
+      .insertInto("player_flag_assignments")
+      .columns(["player_id", "flag_key"])
+      .expression((eb) =>
+        eb
+          .selectFrom("player_flag_definitions")
+          .select([sql<string>`${playerId}::uuid`.as("player_id"), "flag_key"])
+          .where("source", "=", "assigned")
+          .where("is_active", "=", true)
+          .where(sql<boolean>`
+            (
+              ${value}::bigint & (1::bigint << bit_position)
+            ) <> 0
+          `),
+      )
+      .execute();
+  }
+
   private async createPlayerWithActorAndProfile(
     trx: Transaction<DB>,
     input: { mojangId: string; username: string },
     defaults: Pick<
       InsertObject<DB, "players">,
-      "id" | "flags" | "orbs" | "active_channel_key" | "last_seen_at_ms" | "last_server_id"
+      "id" | "orbs" | "active_channel_key" | "last_seen_at_ms" | "last_server_id"
     >,
   ): Promise<PlayerIdentityRecord> {
     const actor = await trx
