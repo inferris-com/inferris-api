@@ -5,7 +5,7 @@ import { sql } from "kysely";
  * VANISHED is still an explicitly stored runtime toggle until a separate runtime
  * state source exists.
  */
-export const projectedFlagKeys = ["STAFF", "NICKED", "MUTED", "BANNED", "WATCHLISTED"] as const;
+export const projectedFlagKeys = ["STAFF", "NICKED", "MUTED", "BANNED", "WATCHLISTED", "ARGUS_ACCESS"] as const;
 
 function managedFlagMask() {
   return sql<string>`
@@ -112,6 +112,15 @@ export function effectivePlayerFlags() {
                       w.expires_at_ms IS NULL
                       OR w.expires_at_ms > get_unix_ms ()
                     )
+                )
+                WHEN 'ARGUS_ACCESS' THEN EXISTS (
+                  SELECT
+                    1
+                  FROM
+                    argus_users a
+                  WHERE
+                    a.actor_id = players.actor_id
+                    AND a.account_state NOT IN ('disabled', 'suspended')
                 )
                 ELSE FALSE
               END
