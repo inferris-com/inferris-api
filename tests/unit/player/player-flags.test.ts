@@ -25,7 +25,7 @@ const definitions: PlayerFlagDefinition[] = [
   },
   {
     flag_key: "VANISHED",
-    source: "assigned",
+    source: "derived",
     bit_position: 1,
     label: "Vanished",
     description: null,
@@ -64,7 +64,7 @@ describe("player flags", () => {
     expect(response.binary).toBe("0b11");
     expect(response.flags.map((flag) => [flag.key, flag.source])).toEqual([
       ["STAFF", "derived"],
-      ["VANISHED", "assigned"],
+      ["VANISHED", "derived"],
     ]);
   });
 

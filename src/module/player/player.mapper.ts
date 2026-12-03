@@ -7,6 +7,7 @@ import type {
   PlayerRankRow,
   PlayerSearchRecord,
   PlayerSummaryRecord,
+  VanishedPlayerRecord,
 } from "./player.records.js";
 import type {
   PlayerBadgeAssignmentResponse,
@@ -16,6 +17,7 @@ import type {
   PlayerResponse,
   PlayerSearchResultResponse,
   PlayerSummaryResponse,
+  VanishedPlayerResponse,
 } from "./player.response-types.js";
 
 export function toPlayerSummaryResponse(row: PlayerSummaryRecord): PlayerSummaryResponse {
@@ -27,6 +29,16 @@ export function toPlayerSummaryResponse(row: PlayerSummaryRecord): PlayerSummary
     flags: int8ToString(row.flags),
     orbs: int8ToString(row.orbs),
     chatChannel: row.active_channel_key,
+  };
+}
+
+export function toVanishedPlayerResponse(row: VanishedPlayerRecord): VanishedPlayerResponse {
+  return {
+    id: row.id,
+    mojangId: row.mojang_id,
+    actorId: row.actor_id,
+    username: row.username,
+    vanishedAtMs: int8ToString(row.vanished_at_ms),
   };
 }
 

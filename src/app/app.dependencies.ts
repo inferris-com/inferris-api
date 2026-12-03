@@ -1,3 +1,7 @@
+import { FriendshipService } from "@/module/friendship/friendship.service.js";
+import { FriendshipPgRepository } from "@/module/friendship/persistence/friendship.pg-repository.js";
+import { FriendshipRedisCache } from "@/module/friendship/persistence/friendship.redis-cache.js";
+import { FriendshipPublisher } from "@/module/friendship/friendship.publisher.js";
 import { IssuesPgRepository } from "@/module/issues/issues.pg-repository.js";
 import { IssueService } from "@/module/issues/issues.service.js";
 import type { RequestHandler } from "express";
@@ -39,6 +43,7 @@ import { PermissionService } from "@/module/permission/permission.service.js";
 import { PlayerSessionPgRepository } from "@/module/player-session/player-session.pg-repository.js";
 import { PlayerSessionService } from "@/module/player-session/player-session.service.js";
 import { PlayerPgRepository } from "@/module/player/persistence/player.pg-repository.js";
+import { PlayerPublisher } from "@/module/player/player.publisher.js";
 import { PlayerService } from "@/module/player/player.service.js";
 import { GroupPgRepository } from "@/module/group/group.pg-repository.js";
 import { GroupService } from "@/module/group/group.service.js";
@@ -84,6 +89,7 @@ export type AppDependencies = {
     group: GroupService;
     permission: PermissionService;
     player: PlayerService;
+    friendship: FriendshipService;
     playerSession: PlayerSessionService;
     punishment: PunishmentService;
     rank: RankService;
@@ -128,7 +134,8 @@ export function createAppDependencies({
   const modCaseRepository = new ModCasePgRepository(database);
   const groupRepository = new GroupPgRepository(database);
   const permissionRepository = new PermissionPgRepository(database);
-  const playerRepository = new PlayerPgRepository(database);
+  const friendshipCache = new FriendshipRedisCache(redisClient);
+  const playerRepository = new PlayerPgRepository(database, () => friendshipCache.invalidateAll());
   const playerSessionRepository = new PlayerSessionPgRepository(database);
   const punishmentRepository = new PunishmentPgRepository(database);
   const rankRepository = new RankPgRepository(database);
@@ -141,7 +148,7 @@ export function createAppDependencies({
   // Explicit order
   const passwordSecurity = new PasswordSecurityService(redisClient);
   const authService = new AuthService(authRepository, redisClient, passwordSecurity);
-  const playerService = new PlayerService(playerRepository);
+  const playerService = new PlayerService(playerRepository, new PlayerPublisher(redisClient));
 
   return {
     authRepository,
@@ -163,6 +170,11 @@ export function createAppDependencies({
       group: new GroupService(groupRepository),
       permission: new PermissionService(permissionRepository),
       player: playerService,
+      friendship: new FriendshipService(
+        new FriendshipPgRepository(database),
+        new FriendshipPublisher(redisClient),
+        friendshipCache,
+      ),
       playerSession: new PlayerSessionService(playerSessionRepository),
       punishment: new PunishmentService(punishmentRepository, new PunishmentPublisher(redisClient)),
       rank: new RankService(rankRepository),

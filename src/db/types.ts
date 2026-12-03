@@ -291,6 +291,7 @@ export interface Friendships {
   created_at_ms: Generated<Int8>;
   player_high_id: string;
   player_low_id: string;
+  request_id: string | null;
 }
 
 export interface Groups {
@@ -465,6 +466,11 @@ export interface Players {
   mojang_id: string;
   orbs: Generated<Int8>;
   username: string;
+}
+
+export interface PlayerVanishes {
+  player_id: string;
+  vanished_at_ms: Generated<Int8>;
 }
 
 export interface PrivilegedSubjects {
@@ -694,6 +700,7 @@ export interface DB {
   player_nicknames: PlayerNicknames;
   player_profiles: PlayerProfiles;
   player_ranks: PlayerRanks;
+  player_vanishes: PlayerVanishes;
   players: Players;
   privileged_subjects: PrivilegedSubjects;
   punishments: Punishments;

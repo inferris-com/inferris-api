@@ -93,6 +93,7 @@ const ids = {
     reportsCreate: "10000000-0000-0000-0000-000000000014",
     reportsRead: "10000000-0000-0000-0000-000000000015",
     catalogRead: "10000000-0000-0000-0000-000000000016",
+    serversRead: "10000000-0000-0000-0000-000000000017",
   },
 } as const;
 
@@ -101,6 +102,7 @@ const keyScopes = {
   read_only: [
     "actors:read",
     "players:read",
+    "friends:read",
     "servers:read",
     "permissions:read",
     "chat:read",
@@ -110,6 +112,7 @@ const keyScopes = {
   write_only: [
     "actors:write",
     "players:write",
+    "friends:write",
     "servers:write",
     "permissions:write",
     "chat:write",
@@ -119,6 +122,7 @@ const keyScopes = {
   read_write: [
     "actors:read",
     "players:read",
+    "friends:read",
     "servers:read",
     "permissions:read",
     "chat:read",
@@ -126,6 +130,7 @@ const keyScopes = {
     "minecraft:permission-check",
     "actors:write",
     "players:write",
+    "friends:write",
     "servers:write",
     "permissions:write",
     "chat:write",
@@ -482,6 +487,13 @@ const seed = {
           category: "command",
           is_active: true,
         },
+        {
+          id: ids.permissions.serversRead,
+          key: "servers.read",
+          description: "Allows reading registered network servers and server details.",
+          category: "command",
+          is_active: true,
+        },
       ])
       .execute();
 
@@ -519,6 +531,7 @@ const seed = {
         { permission_id: ids.permissions.reportsCreate, rank_key: "moderator", effect: "allow" },
         { permission_id: ids.permissions.reportsRead, rank_key: "moderator", effect: "allow" },
         { permission_id: ids.permissions.catalogRead, rank_key: "moderator", effect: "allow" },
+        { permission_id: ids.permissions.serversRead, rank_key: "admin", effect: "allow" },
       ])
       .execute();
 
@@ -980,7 +993,7 @@ const seed = {
         },
         {
           flag_key: "VANISHED",
-          source: "assigned",
+          source: "derived",
           bit_position: 1,
           label: "Vanished",
           description: "Player is currently vanished",
@@ -1128,11 +1141,17 @@ const seed = {
       .values([
         { player_id: ids.players.dummy, flag_key: "QUARANTINED" },
         { player_id: ids.players.dummy, flag_key: "MIGRATING" },
-        { player_id: ids.players.moderatorDummy, flag_key: "VANISHED" },
-        { player_id: ids.players.adminDummy, flag_key: "VANISHED" },
-        { player_id: ids.players.refrizor, flag_key: "VANISHED" },
         { player_id: ids.players.refrizor, flag_key: "TESTER" },
         { player_id: ids.players.refrizor, flag_key: "COOL" },
+      ])
+      .execute();
+
+    await db
+      .insertInto("player_vanishes")
+      .values([
+        { player_id: ids.players.moderatorDummy },
+        { player_id: ids.players.adminDummy },
+        { player_id: ids.players.refrizor },
       ])
       .execute();
 

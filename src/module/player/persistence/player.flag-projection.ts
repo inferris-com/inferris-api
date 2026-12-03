@@ -36,6 +36,14 @@ export function effectivePlayerFlags() {
                         OR g.is_staff
                       )
                   )
+                  WHEN 'VANISHED' THEN EXISTS (
+                    SELECT
+                      1
+                    FROM
+                      player_vanishes v
+                    WHERE
+                      v.player_id = players.id
+                  )
                   WHEN 'NICKED' THEN EXISTS (
                     SELECT
                       1

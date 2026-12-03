@@ -39,6 +39,16 @@ export const playerSummaryResponseSchema = z
   })
   .openapi("PlayerSummaryResponse");
 
+export const vanishedPlayerResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    mojangId: z.string().uuid(),
+    actorId: z.string().uuid(),
+    username: z.string(),
+    vanishedAtMs: z.string(),
+  })
+  .openapi("VanishedPlayerResponse");
+
 export const playerSearchResultResponseSchema = z
   .object({
     id: z.string().uuid(),
@@ -137,6 +147,7 @@ export const playerNicknameResponseSchema = z
   .openapi("PlayerNicknameResponse");
 
 export type ChatChannel = string;
+export type VanishedPlayerResponse = z.infer<typeof vanishedPlayerResponseSchema>;
 export type PlayerSummaryResponse = z.infer<typeof playerSummaryResponseSchema>;
 export type PlayerSearchResultResponse = z.infer<typeof playerSearchResultResponseSchema>;
 export type PlayerFlagDefinitionResponse = z.infer<typeof playerFlagDefinitionResponseSchema>;

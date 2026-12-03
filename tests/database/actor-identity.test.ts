@@ -11,6 +11,7 @@ import { ActorPgRepository } from "@/module/actor/persistence/actor.pg-repositor
 import { loadActorSummaries } from "@/module/actor/persistence/actor-summary.js";
 import { ReportPgRepository } from "@/module/report/report.pg-repository.js";
 import { PlayerPgRepository } from "@/module/player/persistence/player.pg-repository.js";
+import type { PlayerEventPublisher } from "@/module/player/player.publisher.js";
 import { PlayerService } from "@/module/player/player.service.js";
 import { WatchlistPgRepository } from "@/module/watchlist/watchlist.pg-repository.js";
 import { PunishmentPgRepository } from "@/module/punishment/persistence/punishment.pg-repository.js";
@@ -28,6 +29,9 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
   let db: Kysely<DB>;
   let players: PlayerPgRepository;
   let service: PlayerService;
+  const publishPlayerEvent = jest
+    .fn<PlayerEventPublisher["publish"]>()
+    .mockResolvedValue(undefined);
   let actors: ActorPgRepository;
   let punishments: PunishmentService;
   let serverId: string;
@@ -62,7 +66,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
             flag_key,
             bit_position,
             label: flag_key,
-            source: flag_key === "VANISHED" ? ("assigned" as const) : ("derived" as const),
+            source: "derived" as const,
           }),
         ),
       )
@@ -96,7 +100,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
         .executeTakeFirstOrThrow()
     ).id;
     players = new PlayerPgRepository(db);
-    service = new PlayerService(players);
+    service = new PlayerService(players, { publish: publishPlayerEvent });
     actors = new ActorPgRepository(db);
     punishments = new PunishmentService(new PunishmentPgRepository(db), {
       publish: jest.fn<PunishmentEventPublisher["publish"]>().mockResolvedValue(undefined),
@@ -132,7 +136,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       .insertInto("player_nicknames")
       .values({ player_id: nicked.id, nickname: "PageCheckAlias" })
       .execute();
-    await service.updatePlayer(nicked.id, { flags: "2" }); // Stored VANISHED + derived NICKED.
+    await service.setPlayerVanished(nicked.id, true); // Derived VANISHED + NICKED.
 
     queries.length = 0;
     const page = await players.listPlayers({ username: "pagecheck_", limit: 2, offset: 1 });
@@ -285,7 +289,9 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
 
   test("archival and explicit restoration preserve identity, gameplay state, and moderation history", async () => {
     const player = await createPlayer("Archived");
-    await service.updatePlayer(player.id, { flags: "2", orbs: "1234" });
+    const assignedBit = 1n << 62n;
+    await service.updatePlayer(player.id, { flags: assignedBit.toString(), orbs: "1234" });
+    await service.setPlayerVanished(player.id, true);
     await db
       .updateTable("player_profiles")
       .set({ bio: "Keep me" })
@@ -304,7 +310,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     await service.deletePlayer(player.id);
     expect(await players.findPlayerById(player.id)).toBeNull();
     expect((await actors.findActorById(player.actorId))?.player_id).toBe(player.id);
-    expect(await players.deletePlayer(player.id)).toBe(false);
+    expect(await players.deletePlayer(player.id)).toBe("player_not_found");
 
     const restored = await service.createPlayer({
       id: randomUUID(),
@@ -319,7 +325,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       actorId: player.actorId,
       mojangId: player.mojangId,
       username: "Restored",
-      flags: "18",
+      flags: (assignedBit | 16n).toString(),
       orbs: "1234",
     });
     expect(
@@ -370,7 +376,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       id,
       mojangId,
       username: "SharedProvision",
-      flags: "2",
+      flags: (1n << 62n).toString(),
       orbs: "321",
       chatChannel: "global" as const,
     };
@@ -384,7 +390,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       id,
       mojang_id: mojangId,
       username: input.username,
-      flags: "2",
+      flags: input.flags,
       orbs: "321",
       last_server_id: null,
     });
@@ -392,6 +398,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       bio: "Preserved",
     });
 
+    await service.setPlayerVanished(id, true);
     const identity = await players.ensureMinecraftPlayerIdentity({
       mojangId,
       username: "Synchronized",
@@ -404,7 +411,11 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       username: "Synchronized",
     });
     const after = await players.findPlayerById(id);
-    expect(after?.player).toMatchObject({ flags: "2", orbs: "321", last_server_id: serverId });
+    expect(after?.player).toMatchObject({
+      flags: ((1n << 62n) | 2n).toString(),
+      orbs: "321",
+      last_server_id: serverId,
+    });
     expect(after?.player.last_seen_at_ms).not.toBeNull();
     expect(after?.profile).toMatchObject({ bio: "Preserved" });
 
@@ -414,7 +425,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     const restored = await players.findPlayerById(id);
     expect(restored?.player).toMatchObject({
       actor_id: identity.actor_id,
-      flags: "2",
+      flags: input.flags,
       orbs: "321",
       last_server_id: serverId,
       last_seen_at_ms: after?.player.last_seen_at_ms,
@@ -431,7 +442,9 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
       chatChannel: "global",
       flags: (highBit | 63n | (1n << 61n)).toString(),
     });
-    expect(player.flags).toBe(stored.toString());
+    expect(player.flags).toBe(highBit.toString());
+    await service.setPlayerVanished(player.id, true);
+    expect((await service.getPlayer(player.id)).flags).toBe(stored.toString());
 
     // Unknown and derived bits are not persisted. The database also rejects direct
     // assignments of derived or undefined definitions.
@@ -444,8 +457,8 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
           .orderBy("flag_key")
           .execute()
       ).map((row) => row.flag_key);
-    expect(await assignedKeys()).toEqual(["TEST_HIGH", "VANISHED"]);
-    for (const flag_key of ["STAFF", "UNKNOWN"]) {
+    expect(await assignedKeys()).toEqual(["TEST_HIGH"]);
+    for (const flag_key of ["STAFF", "VANISHED", "UNKNOWN"]) {
       await expect(
         db
           .insertInto("player_flag_assignments")
@@ -552,7 +565,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     expect(
       (await service.updatePlayer(player.id, { flags: (highBit | 63n).toString() })).flags,
     ).toBe((stored | 1n).toString());
-    expect(await assignedKeys()).toEqual(["TEST_HIGH", "VANISHED"]);
+    expect(await assignedKeys()).toEqual(["TEST_HIGH"]);
 
     // Assigned definitions also follow catalog activation and bit-position changes,
     // without reassigning players or retaining old bits.
@@ -564,7 +577,7 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     try {
       expect((await service.getPlayer(player.id)).flags).toBe("3");
       await service.updatePlayer(player.id, { flags: "3" });
-      expect(await assignedKeys()).toEqual(["TEST_HIGH", "VANISHED"]);
+      expect(await assignedKeys()).toEqual(["TEST_HIGH"]);
       await expect(service.setFlagAssignment(player.id, "TEST_HIGH", true)).rejects.toMatchObject({
         code: "PLAYER_FLAG_INACTIVE",
       });
@@ -588,18 +601,105 @@ databaseTests("actor and player identity (PostgreSQL)", () => {
     await expect(service.setFlagAssignment(player.id, "UNKNOWN", true)).rejects.toMatchObject({
       code: "PLAYER_FLAG_NOT_FOUND",
     });
+    for (const assigned of [false, true]) {
+      await expect(
+        service.setFlagAssignment(player.id, "vanished", assigned),
+      ).rejects.toMatchObject({
+        code: "PLAYER_FLAG_DERIVED",
+      });
+    }
     await Promise.all([
-      service.setFlagAssignment(player.id, "vanished", false),
+      service.setPlayerVanished(player.id, false),
       service.setFlagAssignment(player.id, "TEST_HIGH", false),
     ]);
     expect(await assignedKeys()).toEqual([]);
+    expect((await service.getPlayer(player.id)).flags).toBe("1");
     await Promise.all([
-      service.setFlagAssignment(player.id, "VANISHED", true),
+      service.setPlayerVanished(player.id, true),
       service.setFlagAssignment(player.id, "TEST_HIGH", true),
-      service.setFlagAssignment(player.id, "VANISHED", true),
+      service.setPlayerVanished(player.id, true),
     ]);
-    expect(await assignedKeys()).toEqual(["TEST_HIGH", "VANISHED"]);
+    expect(await assignedKeys()).toEqual(["TEST_HIGH"]);
     expect((await service.getPlayer(player.id)).flags).toBe((stored | 1n).toString());
+  });
+
+  test("vanish actions are idempotent, list persistent state, and publish only transitions", async () => {
+    const player = await createPlayer("VanishActions");
+    const other = await createPlayer("VanishOther");
+    publishPlayerEvent.mockClear();
+    await service.setPlayerVanished(player.id, false);
+    expect(publishPlayerEvent).not.toHaveBeenCalled();
+
+    await Promise.all([
+      service.setPlayerVanished(player.id, true),
+      service.setPlayerVanished(player.id, true),
+    ]);
+    expect(publishPlayerEvent).toHaveBeenCalledTimes(1);
+    expect(publishPlayerEvent).toHaveBeenCalledWith({
+      event: "vanish.changed",
+      playerId: player.id,
+      vanished: true,
+    });
+    const first = (await service.listVanishedPlayers()).find((row) => row.id === player.id);
+    expect(first).toEqual({
+      id: player.id,
+      mojangId: player.mojangId,
+      actorId: player.actorId,
+      username: player.username,
+      vanishedAtMs: expect.stringMatching(/^\d+$/),
+    });
+    expect((await service.listVanishedPlayers()).some((row) => row.id === other.id)).toBe(false);
+    expect((await service.updatePlayer(player.id, { flags: "0" })).flags).toBe("2");
+    await service.setPlayerVanished(player.id, true);
+    expect((await service.listVanishedPlayers()).find((row) => row.id === player.id)).toEqual(
+      first,
+    );
+    expect(publishPlayerEvent).toHaveBeenCalledTimes(1);
+
+    await Promise.all([
+      service.setPlayerVanished(player.id, false),
+      service.setPlayerVanished(player.id, false),
+    ]);
+    expect((await service.getPlayer(player.id)).flags).toBe("0");
+    expect((await service.updatePlayer(player.id, { flags: "2" })).flags).toBe("0");
+    expect(publishPlayerEvent).toHaveBeenCalledTimes(2);
+    expect(publishPlayerEvent).toHaveBeenLastCalledWith({
+      event: "vanish.changed",
+      playerId: player.id,
+      vanished: false,
+    });
+
+    await service.setPlayerVanished(player.id, true);
+    await service.deletePlayer(player.id);
+    expect((await service.listVanishedPlayers()).some((row) => row.id === player.id)).toBe(false);
+    expect(
+      await db
+        .selectFrom("player_vanishes")
+        .selectAll()
+        .where("player_id", "=", player.id)
+        .execute(),
+    ).toEqual([]);
+    expect(publishPlayerEvent).toHaveBeenCalledTimes(4);
+    expect(publishPlayerEvent).toHaveBeenLastCalledWith({
+      event: "vanish.changed",
+      playerId: player.id,
+      vanished: false,
+    });
+    for (const id of [player.id, randomUUID()]) {
+      for (const vanished of [true, false]) {
+        await expect(service.setPlayerVanished(id, vanished)).rejects.toMatchObject({
+          code: "PLAYER_NOT_FOUND",
+        });
+      }
+    }
+    expect(publishPlayerEvent).toHaveBeenCalledTimes(4);
+    const restored = await service.createPlayer({
+      mojangId: player.mojangId,
+      username: player.username,
+      flags: "2",
+      chatChannel: "global",
+    });
+    expect(restored.flags).toBe("0");
   });
 
   test("identity provisioning serializes concurrent joins for the same Mojang ID", async () => {

@@ -1,0 +1,7 @@
+@SITE_URL = http://localhost:3000
+@API_KEY = 00000000-0000-0000-0000-000000000001.dev
+@PLAYER_ID = 11111111-1111-1111-1111-111111111111
+
+### Unvanish player
+POST {{SITE_URL}}/players/{{PLAYER_ID}}/unvanish
+X-Api-Key: {{API_KEY}}

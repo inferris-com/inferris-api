@@ -122,11 +122,18 @@ export type TestDependencies = Omit<AppDependencies, "authRepository" | "service
       createPermissionNode: AsyncMock;
       replacePermissionRule: AsyncMock;
     };
+    friendship: {
+      list: AsyncMock;
+      get: AsyncMock;
+      mutate: AsyncMock;
+    };
     player: {
       listPlayers: AsyncMock;
       searchPlayers: AsyncMock;
       listFlagDefinitions: AsyncMock;
       setFlagAssignment: AsyncMock;
+      listVanishedPlayers: AsyncMock;
+      setPlayerVanished: AsyncMock;
       encodeFlags: AsyncMock;
       decodeFlags: AsyncMock;
       getPlayer: AsyncMock;
@@ -354,18 +361,47 @@ function testAuthenticate(): RequestHandler {
       return;
     }
 
-    if (
-      authorization === "MinecraftSession player-token" &&
-      req.header("x-api-key") === "server-token"
-    ) {
-      req.auth = {
-        ...structuredClone(serverApiKeyAuth),
+    if (authorization === "MinecraftSession player-token") {
+      const session = {
         actorId: ids.actor,
         minecraftSession: {
           playerId: ids.player,
           mojangId: ids.player,
           proxyServerId: ids.server,
           networkSessionId: ids.chatMessage,
+        },
+      };
+      const apiKey = req.header("x-api-key");
+      if (apiKey === undefined) {
+        req.auth = {
+          ...session,
+          principalType: "minecraft_session",
+          principalId: ids.chatMessage,
+          platform: "minecraft",
+        };
+        next();
+        return;
+      }
+      if (apiKey === "server-token" || apiKey === "read-only-token") {
+        req.auth = {
+          ...structuredClone(apiKey === "server-token" ? serverApiKeyAuth : readOnlyApiKeyAuth),
+          ...session,
+        };
+        next();
+        return;
+      }
+    }
+
+    if (
+      authorization === "ApiKey friendship-read-token" ||
+      authorization === "ApiKey friendship-write-token"
+    ) {
+      req.auth = {
+        ...structuredClone(serverApiKeyAuth),
+        apiKey: {
+          id: "friendship-test-key",
+          scopes: [authorization.includes("read") ? "friends:read" : "friends:write"],
+          isSuperKey: false,
         },
       };
       next();
@@ -508,11 +544,18 @@ export function createTestDependencies(): TestDependencies {
         createPermissionNode: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         replacePermissionRule: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       },
+      friendship: {
+        list: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        get: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        mutate: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      },
       player: {
         listPlayers: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         searchPlayers: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         listFlagDefinitions: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         setFlagAssignment: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        listVanishedPlayers: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        setPlayerVanished: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         encodeFlags: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         decodeFlags: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         getPlayer: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
