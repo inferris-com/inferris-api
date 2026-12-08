@@ -435,6 +435,11 @@ export interface PlayerFlagDefinitions {
   updated_at_ms: Int8 | null;
 }
 
+export interface PlayerFriendPreferences {
+  accepts_requests: Generated<boolean>;
+  player_id: string;
+}
+
 export interface PlayerMessageIgnores {
   created_at_ms: Generated<Int8>;
   ignored_player_id: string;
@@ -721,6 +726,7 @@ export interface DB {
   player_badges: PlayerBadges;
   player_flag_assignments: PlayerFlagAssignments;
   player_flag_definitions: PlayerFlagDefinitions;
+  player_friend_preferences: PlayerFriendPreferences;
   player_message_ignores: PlayerMessageIgnores;
   player_message_preferences: PlayerMessagePreferences;
   player_nicknames: PlayerNicknames;

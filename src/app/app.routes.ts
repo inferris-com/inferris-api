@@ -1,4 +1,5 @@
 import { createAnnouncementsRouter } from "@/module/announcements/http/announcements.route.js";
+import { createPlayerSocialRouter } from "@/module/player/visibility/http/player-social.route.js";
 import { createDirectMessageRouter } from "@/module/chat-message/http/direct-message.route.js";
 import { createFriendshipRouter } from "@/module/friendship/http/friendship.route.js";
 import { createIssuesRouter } from "@/module/issues/issues.route.js";
@@ -67,6 +68,11 @@ export function registerAppRoutes(app: Express, dependencies: AppDependencies): 
     "/friends",
     authenticateRequest,
     createFriendshipRouter(services.friendship, authRepository),
+  );
+  app.use(
+    "/social",
+    authenticateRequest,
+    createPlayerSocialRouter(services.playerSocial, authRepository, rateLimit),
   );
   app.use("/players", authenticateRequest, createPlayerRouter(services.player, authRepository));
   app.use("/groups", authenticateRequest, createGroupRouter(services.group, authRepository));

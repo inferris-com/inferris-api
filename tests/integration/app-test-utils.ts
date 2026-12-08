@@ -132,6 +132,14 @@ export type TestDependencies = Omit<AppDependencies, "authRepository" | "service
       createPermissionNode: AsyncMock;
       replacePermissionRule: AsyncMock;
     };
+    playerSocial: {
+      complete: AsyncMock;
+      list: AsyncMock;
+      request: AsyncMock;
+      mutate: AsyncMock;
+      preferences: AsyncMock;
+      setPreferences: AsyncMock;
+    };
     friendship: {
       list: AsyncMock;
       get: AsyncMock;
@@ -571,6 +579,14 @@ export function createTestDependencies(): TestDependencies {
         findPermissionRuleByMinRank: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         createPermissionNode: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         replacePermissionRule: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      },
+      playerSocial: {
+        complete: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        list: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        request: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        mutate: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        preferences: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        setPreferences: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       },
       friendship: {
         list: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
