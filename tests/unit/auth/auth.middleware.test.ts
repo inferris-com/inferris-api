@@ -2,10 +2,13 @@ import { describe, expect, jest, test } from "@jest/globals";
 import type { NextFunction, Request, Response } from "express";
 
 import {
+  authenticate,
   authorize,
   requireActor,
   requireMinecraftPermission,
 } from "@/module/auth/auth.middleware.js";
+import type { AuthService } from "@/module/auth/auth.service.js";
+import type { AuthContext } from "@/module/auth/auth.types.js";
 import { parseApiScopes, type AuthRepository } from "@/module/auth/auth.repository.js";
 
 describe("auth middleware", () => {
@@ -68,6 +71,55 @@ describe("auth middleware", () => {
 
     expect(insertAuditLog).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledWith();
+  });
+
+  test("a delegated session never inherits the API key owner's privileged role", async () => {
+    const owner: AuthContext = {
+      principalType: "service_actor_api_key",
+      principalId: "owner-key",
+      actorId: "owner",
+      platform: "minecraft",
+      apiKey: { id: "owner-key", scopes: ["*"], isSuperKey: false },
+      privileged: { id: "owner-privilege", role: "administrator" },
+    };
+    const session: AuthContext = {
+      principalType: "minecraft_session",
+      principalId: "session",
+      actorId: "player",
+      platform: "minecraft",
+      minecraftSession: {
+        playerId: "player",
+        mojangId: "mojang",
+        proxyServerId: "proxy",
+        networkSessionId: "session",
+      },
+    };
+    const authenticateMinecraftSession = jest
+      .fn<() => Promise<AuthContext>>()
+      .mockResolvedValueOnce(session)
+      .mockResolvedValueOnce({
+        ...session,
+        privileged: { id: "player-privilege", role: "moderator" },
+      });
+    const service = {
+      authenticateMinecraftSession,
+      authenticateApiKey: jest.fn<() => Promise<AuthContext>>().mockResolvedValue(owner),
+    } as unknown as AuthService;
+    const middleware = authenticate(service);
+    const req = {
+      header: (name: string) =>
+        name === "authorization"
+          ? "MinecraftSession token"
+          : name === "x-api-key"
+            ? "key"
+            : undefined,
+    } as Request;
+    const next = jest.fn() as NextFunction;
+    await middleware(req, {} as Response, next);
+    expect(req.auth?.actorId).toBe("player");
+    expect(req.auth?.privileged).toBeUndefined();
+    await middleware(req, {} as Response, next);
+    expect(req.auth?.privileged).toEqual({ id: "player-privilege", role: "moderator" });
   });
 
   test("requireActor rejects service credentials without a resolved actor", () => {

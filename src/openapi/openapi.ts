@@ -1,3 +1,4 @@
+import { registerAnnouncementsOpenApi } from "@/module/announcements/http/announcements.openapi.js";
 import { registerDirectMessageOpenApi } from "@/module/chat-message/http/direct-message.openapi.js";
 import { registerFriendshipOpenApi } from "@/module/friendship/http/friendship.openapi.js";
 import { registerIssuesOpenApi } from "@/module/issues/issues.openapi.js";
@@ -89,6 +90,7 @@ registerChatMessageOpenApi(registry);
 registerDirectMessageOpenApi(registry);
 registerWatchlistOpenApi(registry);
 registerIssuesOpenApi(registry);
+registerAnnouncementsOpenApi(registry);
 registerMetricsOpenApi(registry);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);

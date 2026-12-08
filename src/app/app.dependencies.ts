@@ -1,3 +1,6 @@
+import { AnnouncementsService } from "@/module/announcements/announcements.service.js";
+import { AnnouncementPublisher } from "@/module/announcements/announcements.publisher.js";
+import { AnnouncementsPgRepository } from "@/module/announcements/persistence/announcements.pg-repository.js";
 import { DirectMessageService } from "@/module/chat-message/direct-message.service.js";
 import { DirectMessageRepository } from "@/module/chat-message/direct-message.repository.js";
 import { DirectMessageRedisDelivery } from "@/module/chat-message/direct-message.redis-delivery.js";
@@ -102,6 +105,7 @@ export type AppDependencies = {
     server: ServerService;
     staffPrivilege: StaffPrivilegeService;
     issues: IssueService;
+    announcements: AnnouncementsService;
     watchlist: WatchlistService;
   };
   workers: {
@@ -195,6 +199,10 @@ export function createAppDependencies({
       server: new ServerService(serverRepository, redisClient, playerService),
       staffPrivilege: new StaffPrivilegeService(staffPrivilegeRepository),
       issues: new IssueService(new IssuesPgRepository(database)),
+      announcements: new AnnouncementsService(
+        new AnnouncementsPgRepository(database),
+        new AnnouncementPublisher(redisClient),
+      ),
       watchlist: new WatchlistService(watchlistRepository),
     },
     workers: {

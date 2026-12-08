@@ -1,3 +1,4 @@
+import { createAnnouncementsRouter } from "@/module/announcements/http/announcements.route.js";
 import { createDirectMessageRouter } from "@/module/chat-message/http/direct-message.route.js";
 import { createFriendshipRouter } from "@/module/friendship/http/friendship.route.js";
 import { createIssuesRouter } from "@/module/issues/issues.route.js";
@@ -115,6 +116,11 @@ export function registerAppRoutes(app: Express, dependencies: AppDependencies): 
     createPunishmentRouter(services.punishment, authRepository),
   );
   app.use("/issues", authenticateRequest, createIssuesRouter(services.issues, authRepository));
+  app.use(
+    "/announcements",
+    authenticateRequest,
+    createAnnouncementsRouter(services.announcements, authRepository, rateLimit),
+  );
   app.use("/reports", authenticateRequest, createReportRouter(services.report, authRepository));
   app.use(
     "/watchlist",

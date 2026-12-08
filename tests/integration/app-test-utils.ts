@@ -233,6 +233,14 @@ export type TestDependencies = Omit<AppDependencies, "authRepository" | "service
       updatePrivilege: AsyncMock;
       revokePrivilege: AsyncMock;
     };
+    announcements: {
+      listNotices: AsyncMock;
+      getNotice: AsyncMock;
+      createNotice: AsyncMock;
+      patchNotice: AsyncMock;
+      deleteNotice: AsyncMock;
+      sendAlert: AsyncMock;
+    };
     issues: {
       listIssues: AsyncMock;
       getIssueById: AsyncMock;
@@ -664,6 +672,14 @@ export function createTestDependencies(): TestDependencies {
         createPrivilege: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         updatePrivilege: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         revokePrivilege: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      },
+      announcements: {
+        listNotices: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        getNotice: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        createNotice: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        patchNotice: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        deleteNotice: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+        sendAlert: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       },
       issues: {
         listIssues: jest.fn<(...args: unknown[]) => Promise<unknown>>(),

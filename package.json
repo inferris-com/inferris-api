@@ -25,7 +25,7 @@
     "db:seed": "kysely seed:run",
     "db:seed:list": "kysely seed list",
     "db:seed:make": "kysely seed:make",
-    "db:resync": "npm run db:migrate:down && npm run db:migrate && npm run db:codegen && npm run db:seed",
+    "db:resync": "npm run db:migrate:reset && npm run db:migrate && npm run db:codegen && npm run db:seed",
     "generate:openapi": "tsx scripts/generate-openapi.ts",
     "dev": "tsx watch src/index.ts",
     "format:all": "prettier --write .",

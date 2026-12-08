@@ -6,7 +6,12 @@ import type { AccountRole } from "@/module/argus/account/account.schemas.js";
 import type { StaffPrivilegeRole } from "@/module/staff-privilege/staff-privilege.schemas.js";
 import type { AuthRepository } from "@/module/auth/auth.repository.js";
 import type { AuthService } from "@/module/auth/auth.service.js";
-import { argusRoleRank, privilegedRoleRank, type ApiScope } from "@/module/auth/auth.types.js";
+import {
+  argusRoleRank,
+  privilegedRoleRank,
+  type ApiScope,
+  type AuthContext,
+} from "@/module/auth/auth.types.js";
 
 type RoutePolicy = {
   apiScopes?: ApiScope[];
@@ -383,12 +388,15 @@ async function authenticateCredential(service: AuthService, credential: Credenti
     return null;
   }
 
-  return {
+  const combined: AuthContext = {
     ...apiKeyAuth,
     actorId: sessionAuth.actorId,
-    ...(sessionAuth.privileged ? { privileged: sessionAuth.privileged } : {}),
     ...(sessionAuth.minecraftSession ? { minecraftSession: sessionAuth.minecraftSession } : {}),
   };
+  // Delegation must never inherit the credential owner's staff role.
+  if (sessionAuth.privileged) combined.privileged = sessionAuth.privileged;
+  else delete combined.privileged;
+  return combined;
 }
 
 function getCredential(req: Request): Credential | null {

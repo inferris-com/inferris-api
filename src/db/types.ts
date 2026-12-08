@@ -383,6 +383,16 @@ export interface NetworkSessionsCurrent {
   updated_at_ms: Int8 | null;
 }
 
+export interface Notices {
+  created_at_ms: Generated<Int8>;
+  created_by_actor_id: string | null;
+  id: Generated<string>;
+  label: string;
+  priority: Generated<number>;
+  text: string;
+  updated_at_ms: Int8 | null;
+}
+
 export interface PermissionNodes {
   category: Generated<PermissionCategory>;
   created_at_ms: Generated<Int8>;
@@ -705,6 +715,7 @@ export interface DB {
   mod_cases: ModCases;
   network_sessions: NetworkSessions;
   network_sessions_current: NetworkSessionsCurrent;
+  notices: Notices;
   permission_nodes: PermissionNodes;
   permission_policies: PermissionPolicies;
   player_badges: PlayerBadges;

@@ -3,99 +3,14 @@ import type { Seed } from "kysely-ctl";
 
 import type { DB } from "@/db/types.js";
 import { hashApiKeySecret } from "@/module/auth/auth.crypto.js";
-
-const dummyId = "00000000-0000-0000-0000-000000000001";
-const dummyId2 = "00000000-0000-0000-0000-000000000002";
-const dummyId3 = "00000000-0000-0000-0000-000000000003";
-const dummyId4 = "00000000-0000-0000-0000-000000000004";
-const dummyId5 = "00000000-0000-0000-0000-000000000005";
-const dummyId6 = "00000000-0000-0000-0000-000000000006";
-const dummyId7 = "00000000-0000-0000-0000-000000000007";
-
-const ids = {
-  api_keys: {
-    dev_super: dummyId, // superadmin
-    dev: dummyId2, // *, but no superadmin
-    read_only: dummyId3,
-    write_only: dummyId4,
-    read_write: dummyId5,
-    moderator: dummyId6,
-    admin: dummyId7,
-  },
-
-  actors: {
-    system: dummyId,
-    seed: "20000000-0000-0000-0000-000000000002",
-    dummy: "00000000-0000-0000-0000-000000000003",
-    moderatorDummy: "00000000-0000-0000-0000-000000000004",
-    adminDummy: "00000000-0000-0000-0000-000000000005",
-    developerDummy: "00000000-0000-0000-0000-000000000006",
-    refrizor: "7d16b15d-bb22-4a6d-80db-6213b3d75007",
-  },
-
-  argusUsers: {
-    refrizor: "60000000-0000-0000-0000-000000000001",
-  },
-
-  players: {
-    dummy: "00000000-0000-0000-0000-000000000003",
-    moderatorDummy: "00000000-0000-0000-0000-000000000004",
-    adminDummy: "00000000-0000-0000-0000-000000000005",
-    refrizor: "7d16b15d-bb22-4a6d-80db-6213b3d75007",
-  },
-
-  badges: {
-    ghost: 1,
-    dev: 2,
-    supporter: 3,
-    bugHunter: 4,
-    tester: 5,
-    inactive: 6,
-    oneYear: 7,
-    twoYear: 8,
-    threeYear: 9,
-    fourYear: 10,
-    fiveYear: 11,
-  },
-
-  servers: {
-    velocity: dummyId,
-    lobby: dummyId2,
-    lockdownMinigames: dummyId3,
-    devMinRank: dummyId4,
-    devPermission: dummyId5,
-  },
-
-  networkSessions: {
-    refrizor: "50000000-0000-0000-0000-000000000001",
-    dummy: "50000000-0000-0000-0000-000000000002",
-    moderatorDummy: "50000000-0000-0000-0000-000000000003",
-    adminDummy: "50000000-0000-0000-0000-000000000004",
-  },
-
-  permissions: {
-    serverAccessDev2: dummyId,
-    serverAccessAll: dummyId2,
-    lockdownBypass: dummyId3,
-    punishBan: "10000000-0000-0000-0000-000000000001",
-    punishMute: "10000000-0000-0000-0000-000000000002",
-    punishWarn: "10000000-0000-0000-0000-000000000003",
-    punishKick: "10000000-0000-0000-0000-000000000004",
-    punishRevoke: "10000000-0000-0000-0000-000000000005",
-    infractionRead: "10000000-0000-0000-0000-000000000006",
-    rankSet: "10000000-0000-0000-0000-000000000007",
-    profileRead: "10000000-0000-0000-0000-000000000008",
-    staffLookup: "10000000-0000-0000-0000-000000000009",
-    badgeAward: "10000000-0000-0000-0000-000000000010",
-    badgeRevoke: "10000000-0000-0000-0000-000000000011",
-    watchlistRead: "10000000-0000-0000-0000-000000000012",
-    watchlistWrite: "10000000-0000-0000-0000-000000000013",
-    reportsCreate: "10000000-0000-0000-0000-000000000014",
-    reportsRead: "10000000-0000-0000-0000-000000000015",
-    catalogRead: "10000000-0000-0000-0000-000000000016",
-    serversRead: "10000000-0000-0000-0000-000000000017",
-  },
-} as const;
+import {
+  seedIdentifiers,
+  dummyId,
+  dummyId2,
+  dummyId3,
+  dummyId4,
+  dummyId5,
+} from "@/db/seed-identifiers.js";
 
 const keyScopes = {
   dev_super: ["*"],
@@ -150,37 +65,37 @@ const keyScopes = {
 
 const actors = {
   system: {
-    id: ids.actors.system,
+    id: seedIdentifiers.actors.system,
     name: "System",
     type: "system",
   },
   seed: {
-    id: ids.actors.seed,
+    id: seedIdentifiers.actors.seed,
     name: "Seed Script",
     type: "application",
   },
   dummy: {
-    id: ids.actors.dummy,
+    id: seedIdentifiers.actors.dummy,
     name: "Dummy User",
     type: "user",
   },
   moderatorDummy: {
-    id: ids.actors.moderatorDummy,
+    id: seedIdentifiers.actors.moderatorDummy,
     name: "Moderator Dummy",
     type: "user",
   },
   adminDummy: {
-    id: ids.actors.adminDummy,
+    id: seedIdentifiers.actors.adminDummy,
     name: "Admin Dummy",
     type: "user",
   },
   developerDummy: {
-    id: ids.actors.developerDummy,
+    id: seedIdentifiers.actors.developerDummy,
     name: "Developer (Smoketest)",
     type: "user",
   },
   refrizor: {
-    id: ids.actors.refrizor,
+    id: seedIdentifiers.actors.refrizor,
     name: "Refrizor",
     type: "user",
   },
@@ -188,25 +103,25 @@ const actors = {
 
 const privilegedSubjects = {
   refrizor: {
-    actor_id: ids.actors.refrizor,
+    actor_id: seedIdentifiers.actors.refrizor,
     status: "active",
     role: "superadmin",
     title: "Administrator",
   },
   developer: {
-    actor_id: ids.actors.developerDummy,
+    actor_id: seedIdentifiers.actors.developerDummy,
     status: "active",
     role: "superadmin",
     title: "Developer",
   },
   moderatorDummy: {
-    actor_id: ids.actors.moderatorDummy,
+    actor_id: seedIdentifiers.actors.moderatorDummy,
     status: "active",
     role: "moderator",
     title: "Moderator",
   },
   adminDummy: {
-    actor_id: ids.actors.adminDummy,
+    actor_id: seedIdentifiers.actors.adminDummy,
     status: "active",
     role: "administrator",
     title: "Admin",
@@ -355,140 +270,140 @@ const seed = {
       .insertInto("permission_nodes")
       .values([
         {
-          id: ids.permissions.serverAccessDev2,
+          id: seedIdentifiers.permissions.serverAccessDev2,
           key: "server.access.dev2",
           description: "Allows access to development server #2.",
           category: "development",
           is_active: true,
         },
         {
-          id: ids.permissions.serverAccessAll,
+          id: seedIdentifiers.permissions.serverAccessAll,
           key: "server.access.*",
           description: "Allows access to all restricted servers.",
           category: "administration",
           is_active: true,
         },
         {
-          id: ids.permissions.lockdownBypass,
+          id: seedIdentifiers.permissions.lockdownBypass,
           key: "server.lockdown.bypass",
           description: "Allows bypassing server lockdown restrictions.",
           category: "administration",
           is_active: true,
         },
         {
-          id: ids.permissions.punishBan,
+          id: seedIdentifiers.permissions.punishBan,
           key: "moderation.punish.ban",
           description: "Allows issuing bans.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.punishMute,
+          id: seedIdentifiers.permissions.punishMute,
           key: "moderation.punish.mute",
           description: "Allows issuing mutes.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.punishWarn,
+          id: seedIdentifiers.permissions.punishWarn,
           key: "moderation.punish.warn",
           description: "Allows issuing warnings.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.punishKick,
+          id: seedIdentifiers.permissions.punishKick,
           key: "moderation.punish.kick",
           description: "Allows issuing kicks.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.punishRevoke,
+          id: seedIdentifiers.permissions.punishRevoke,
           key: "moderation.punish.revoke",
           description: "Allows revoking active punishments.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.infractionRead,
+          id: seedIdentifiers.permissions.infractionRead,
           key: "moderation.infraction.read",
           description: "Allows reading infractions.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.rankSet,
+          id: seedIdentifiers.permissions.rankSet,
           key: "players.rank.set",
           description: "Allows changing player ranks.",
           category: "administration",
           is_active: true,
         },
         {
-          id: ids.permissions.profileRead,
+          id: seedIdentifiers.permissions.profileRead,
           key: "players.profile.read",
           description: "Allows reading player profiles.",
           category: "command",
           is_active: true,
         },
         {
-          id: ids.permissions.staffLookup,
+          id: seedIdentifiers.permissions.staffLookup,
           key: "players.lookup.staff",
           description: "Allows staff player lookup.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.badgeAward,
+          id: seedIdentifiers.permissions.badgeAward,
           key: "players.badge.award",
           description: "Allows awarding badges.",
           category: "administration",
           is_active: true,
         },
         {
-          id: ids.permissions.badgeRevoke,
+          id: seedIdentifiers.permissions.badgeRevoke,
           key: "players.badge.revoke",
           description: "Allows revoking badges.",
           category: "administration",
           is_active: true,
         },
         {
-          id: ids.permissions.watchlistRead,
+          id: seedIdentifiers.permissions.watchlistRead,
           key: "players.watchlist.read",
           description: "Allows reading the player watchlist.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.watchlistWrite,
+          id: seedIdentifiers.permissions.watchlistWrite,
           key: "players.watchlist.write",
           description: "Allows updating the player watchlist.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.reportsCreate,
+          id: seedIdentifiers.permissions.reportsCreate,
           key: "reports.create",
           description: "Allows creating player reports.",
           category: "command",
           is_active: true,
         },
         {
-          id: ids.permissions.reportsRead,
+          id: seedIdentifiers.permissions.reportsRead,
           key: "reports.read",
           description: "Allows reading player reports.",
           category: "moderation",
           is_active: true,
         },
         {
-          id: ids.permissions.catalogRead,
+          id: seedIdentifiers.permissions.catalogRead,
           key: "catalog.read",
           description: "Allows reading internal catalog metadata.",
           category: "command",
           is_active: true,
         },
         {
-          id: ids.permissions.serversRead,
+          id: seedIdentifiers.permissions.serversRead,
           key: "servers.read",
           description: "Allows reading registered network servers and server details.",
           category: "command",
@@ -501,37 +416,101 @@ const seed = {
       .insertInto("permission_policies")
       .values([
         {
-          permission_id: ids.permissions.serverAccessDev2,
+          permission_id: seedIdentifiers.permissions.serverAccessDev2,
           rank_key: "admin",
           effect: "allow",
         },
         {
-          permission_id: ids.permissions.serverAccessAll,
+          permission_id: seedIdentifiers.permissions.serverAccessAll,
           rank_key: "admin",
           effect: "allow",
         },
         {
-          permission_id: ids.permissions.lockdownBypass,
+          permission_id: seedIdentifiers.permissions.lockdownBypass,
           rank_key: "admin",
           effect: "allow",
         },
-        { permission_id: ids.permissions.punishBan, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.punishMute, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.punishWarn, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.punishKick, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.punishRevoke, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.infractionRead, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.rankSet, rank_key: "admin", effect: "allow" },
-        { permission_id: ids.permissions.profileRead, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.staffLookup, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.badgeAward, rank_key: "admin", effect: "allow" },
-        { permission_id: ids.permissions.badgeRevoke, rank_key: "admin", effect: "allow" },
-        { permission_id: ids.permissions.watchlistRead, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.watchlistWrite, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.reportsCreate, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.reportsRead, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.catalogRead, rank_key: "moderator", effect: "allow" },
-        { permission_id: ids.permissions.serversRead, rank_key: "admin", effect: "allow" },
+        {
+          permission_id: seedIdentifiers.permissions.punishBan,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.punishMute,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.punishWarn,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.punishKick,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.punishRevoke,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.infractionRead,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        { permission_id: seedIdentifiers.permissions.rankSet, rank_key: "admin", effect: "allow" },
+        {
+          permission_id: seedIdentifiers.permissions.profileRead,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.staffLookup,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.badgeAward,
+          rank_key: "admin",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.badgeRevoke,
+          rank_key: "admin",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.watchlistRead,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.watchlistWrite,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.reportsCreate,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.reportsRead,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.catalogRead,
+          rank_key: "moderator",
+          effect: "allow",
+        },
+        {
+          permission_id: seedIdentifiers.permissions.serversRead,
+          rank_key: "admin",
+          effect: "allow",
+        },
       ])
       .execute();
 
@@ -552,79 +531,79 @@ const seed = {
       .insertInto("api_keys")
       .values([
         {
-          id: ids.api_keys.dev_super,
-          key: ids.api_keys.dev_super,
+          id: seedIdentifiers.api_keys.dev_super,
+          key: seedIdentifiers.api_keys.dev_super,
           key_hash: hashApiKeySecret("dev"),
           principal_type: "server_api_key",
           platform: "minecraft",
           permissions: sql`CAST(${JSON.stringify(["*"])} AS jsonb)`,
-          owner_actor_id: ids.actors.seed,
-          created_by_actor_id: ids.actors.seed,
+          owner_actor_id: seedIdentifiers.actors.seed,
+          created_by_actor_id: seedIdentifiers.actors.seed,
           can_bypass_rate_limit: true,
           is_active: true,
           is_super_key: true,
         },
         {
-          id: ids.api_keys.dev,
-          key: ids.api_keys.dev,
+          id: seedIdentifiers.api_keys.dev,
+          key: seedIdentifiers.api_keys.dev,
           key_hash: hashApiKeySecret("dev"),
           principal_type: "server_api_key",
           platform: "minecraft",
           permissions: sql`CAST(${JSON.stringify(["*"])} AS jsonb)`,
-          owner_actor_id: ids.actors.seed,
-          created_by_actor_id: ids.actors.seed,
+          owner_actor_id: seedIdentifiers.actors.seed,
+          created_by_actor_id: seedIdentifiers.actors.seed,
           can_bypass_rate_limit: true,
           is_active: true,
           is_super_key: false,
         },
         {
-          id: ids.api_keys.read_only,
-          key: ids.api_keys.read_only,
+          id: seedIdentifiers.api_keys.read_only,
+          key: seedIdentifiers.api_keys.read_only,
           key_hash: hashApiKeySecret("dev"),
           principal_type: "server_api_key",
           platform: "minecraft",
           permissions: sql`CAST(${JSON.stringify(keyScopes.read_only)} AS jsonb)`,
-          owner_actor_id: ids.actors.seed,
-          created_by_actor_id: ids.actors.seed,
+          owner_actor_id: seedIdentifiers.actors.seed,
+          created_by_actor_id: seedIdentifiers.actors.seed,
           can_bypass_rate_limit: true,
           is_active: true,
           is_super_key: false,
         },
         {
-          id: ids.api_keys.write_only,
-          key: ids.api_keys.write_only,
+          id: seedIdentifiers.api_keys.write_only,
+          key: seedIdentifiers.api_keys.write_only,
           key_hash: hashApiKeySecret("dev"),
           principal_type: "server_api_key",
           platform: "minecraft",
           permissions: sql`CAST(${JSON.stringify(keyScopes.write_only)} AS jsonb)`,
-          owner_actor_id: ids.actors.seed,
-          created_by_actor_id: ids.actors.seed,
+          owner_actor_id: seedIdentifiers.actors.seed,
+          created_by_actor_id: seedIdentifiers.actors.seed,
           can_bypass_rate_limit: true,
           is_active: true,
           is_super_key: false,
         },
         {
-          id: ids.api_keys.read_write,
-          key: ids.api_keys.read_write,
+          id: seedIdentifiers.api_keys.read_write,
+          key: seedIdentifiers.api_keys.read_write,
           key_hash: hashApiKeySecret("dev"),
           principal_type: "server_api_key",
           platform: "minecraft",
           permissions: sql`CAST(${JSON.stringify(keyScopes.read_write)} AS jsonb)`,
-          owner_actor_id: ids.actors.seed,
-          created_by_actor_id: ids.actors.seed,
+          owner_actor_id: seedIdentifiers.actors.seed,
+          created_by_actor_id: seedIdentifiers.actors.seed,
           can_bypass_rate_limit: true,
           is_active: true,
           is_super_key: false,
         },
         {
-          id: ids.api_keys.moderator,
-          key: ids.api_keys.moderator,
+          id: seedIdentifiers.api_keys.moderator,
+          key: seedIdentifiers.api_keys.moderator,
           key_hash: hashApiKeySecret("dev"),
           principal_type: "server_api_key",
           platform: "minecraft",
           permissions: sql`CAST(${JSON.stringify(keyScopes.moderator)} AS jsonb)`,
-          owner_actor_id: ids.actors.seed,
-          created_by_actor_id: ids.actors.seed,
+          owner_actor_id: seedIdentifiers.actors.seed,
+          created_by_actor_id: seedIdentifiers.actors.seed,
           can_bypass_rate_limit: true,
           is_active: true,
           is_super_key: false,
@@ -636,31 +615,31 @@ const seed = {
       .insertInto("servers")
       .values([
         {
-          id: ids.servers.velocity,
+          id: seedIdentifiers.servers.velocity,
           name: "velocity",
           type: "velocity",
           environment: "development",
         },
         {
-          id: ids.servers.lobby,
+          id: seedIdentifiers.servers.lobby,
           name: "lobby",
           type: "paper",
           environment: "development",
         },
         {
-          id: ids.servers.lockdownMinigames,
+          id: seedIdentifiers.servers.lockdownMinigames,
           name: "Minigames (Lockdown)",
           type: "paper",
           environment: "development",
         },
         {
-          id: ids.servers.devMinRank,
+          id: seedIdentifiers.servers.devMinRank,
           name: "Development server #1 (min rank)",
           type: "paper",
           environment: "development",
         },
         {
-          id: ids.servers.devPermission,
+          id: seedIdentifiers.servers.devPermission,
           name: "Development server #2 (min perm)",
           type: "paper",
           environment: "development",
@@ -677,28 +656,28 @@ const seed = {
       FROM
         unnest(
           ${[
-            ids.api_keys.dev_super,
-            ids.api_keys.dev_super,
-            ids.api_keys.dev_super,
-            ids.api_keys.dev_super,
-            ids.api_keys.dev_super,
-            ids.api_keys.dev,
-            ids.api_keys.dev,
-            ids.api_keys.dev,
-            ids.api_keys.dev,
-            ids.api_keys.dev,
+            seedIdentifiers.api_keys.dev_super,
+            seedIdentifiers.api_keys.dev_super,
+            seedIdentifiers.api_keys.dev_super,
+            seedIdentifiers.api_keys.dev_super,
+            seedIdentifiers.api_keys.dev_super,
+            seedIdentifiers.api_keys.dev,
+            seedIdentifiers.api_keys.dev,
+            seedIdentifiers.api_keys.dev,
+            seedIdentifiers.api_keys.dev,
+            seedIdentifiers.api_keys.dev,
           ]}::UUID[],
           ${[
-            ids.servers.velocity,
-            ids.servers.lobby,
-            ids.servers.lockdownMinigames,
-            ids.servers.devMinRank,
-            ids.servers.devPermission,
-            ids.servers.velocity,
-            ids.servers.lobby,
-            ids.servers.lockdownMinigames,
-            ids.servers.devMinRank,
-            ids.servers.devPermission,
+            seedIdentifiers.servers.velocity,
+            seedIdentifiers.servers.lobby,
+            seedIdentifiers.servers.lockdownMinigames,
+            seedIdentifiers.servers.devMinRank,
+            seedIdentifiers.servers.devPermission,
+            seedIdentifiers.servers.velocity,
+            seedIdentifiers.servers.lobby,
+            seedIdentifiers.servers.lockdownMinigames,
+            seedIdentifiers.servers.devMinRank,
+            seedIdentifiers.servers.devPermission,
           ]}::UUID[]
         ) AS bindings (api_key_id, server_id)
     `.execute(db);
@@ -707,30 +686,30 @@ const seed = {
       .insertInto("server_access_policies")
       .values([
         {
-          server_id: ids.servers.velocity,
+          server_id: seedIdentifiers.servers.velocity,
           mode: "open",
           note: "Proxy is open in development.",
         },
         {
-          server_id: ids.servers.lobby,
+          server_id: seedIdentifiers.servers.lobby,
           mode: "open",
           note: "Lobby is open in development.",
         },
         {
-          server_id: ids.servers.lockdownMinigames,
+          server_id: seedIdentifiers.servers.lockdownMinigames,
           mode: "open",
           note: "Normally open, but covered by a local lockdown seed.",
         },
         {
-          server_id: ids.servers.devMinRank,
+          server_id: seedIdentifiers.servers.devMinRank,
           mode: "min_rank",
           required_rank_key: "admin",
           note: "Requires admin rank.",
         },
         {
-          server_id: ids.servers.devPermission,
+          server_id: seedIdentifiers.servers.devPermission,
           mode: "permission",
-          required_permission_id: ids.permissions.serverAccessDev2,
+          required_permission_id: seedIdentifiers.permissions.serverAccessDev2,
           note: "Requires server.access.dev2.",
         },
       ])
@@ -740,10 +719,10 @@ const seed = {
       .insertInto("lockdowns")
       .values({
         scope: "local",
-        server_id: ids.servers.lockdownMinigames,
+        server_id: seedIdentifiers.servers.lockdownMinigames,
         required_rank_key: "admin",
         reason: "Dev testing",
-        issued_by_actor_id: ids.actors.seed,
+        issued_by_actor_id: seedIdentifiers.actors.seed,
         is_active: true,
       })
       .execute();
@@ -752,7 +731,7 @@ const seed = {
       .insertInto("badges")
       .values([
         {
-          id: ids.badges.dev,
+          id: seedIdentifiers.badges.dev,
           key: "developer",
           label: "Developer",
           description: "Inferris Development Team",
@@ -762,7 +741,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.supporter,
+          id: seedIdentifiers.badges.supporter,
           key: "supporter",
           label: "Supporter",
           description: "Obtained by donations or other support methods",
@@ -772,7 +751,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.bugHunter,
+          id: seedIdentifiers.badges.bugHunter,
           key: "bug_hunter",
           label: "Bug Hunter",
           description: null,
@@ -782,7 +761,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.tester,
+          id: seedIdentifiers.badges.tester,
           key: "tester",
           label: "Tester",
           description: "Be a tester! <3",
@@ -792,7 +771,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.ghost,
+          id: seedIdentifiers.badges.ghost,
           key: "ghost_user",
           label: "Ghost User",
           description:
@@ -803,7 +782,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.inactive,
+          id: seedIdentifiers.badges.inactive,
           key: "inactive_badge",
           label: "Inactive Badge",
           description: "This badge is intentionally inactive for dev testing.",
@@ -813,7 +792,7 @@ const seed = {
           is_active: false,
         },
         {
-          id: ids.badges.oneYear,
+          id: seedIdentifiers.badges.oneYear,
           key: "one_year",
           label: "First Lap",
           description:
@@ -824,7 +803,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.twoYear,
+          id: seedIdentifiers.badges.twoYear,
           key: "two_year",
           label: "Known Quantity",
           description: "Two years. Your name lands with context now. Thanks for sticking around.",
@@ -834,7 +813,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.threeYear,
+          id: seedIdentifiers.badges.threeYear,
           key: "three_year",
           label: "Deep Cut",
           description: "Three years in. We have an inkling that you like this place.",
@@ -844,7 +823,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.fourYear,
+          id: seedIdentifiers.badges.fourYear,
           key: "four_year",
           label: "Load-Bearing Member",
           description:
@@ -855,7 +834,7 @@ const seed = {
           is_active: true,
         },
         {
-          id: ids.badges.fiveYear,
+          id: seedIdentifiers.badges.fiveYear,
           key: "five_year",
           label: "Part of the Myth",
           description: "Five years deep. Seriously, thank you. <3",
@@ -896,30 +875,30 @@ const seed = {
       .insertInto("players")
       .values([
         {
-          id: ids.players.dummy,
+          id: seedIdentifiers.players.dummy,
           mojang_id: "30000000-0000-0000-0000-000000000003",
-          actor_id: ids.actors.dummy,
+          actor_id: seedIdentifiers.actors.dummy,
           username: "Dummy",
 
           orbs: 0,
           active_channel_key: "testing",
         },
         {
-          id: ids.players.moderatorDummy,
+          id: seedIdentifiers.players.moderatorDummy,
           mojang_id: "30000000-0000-0000-0000-000000000004",
-          actor_id: ids.actors.moderatorDummy,
+          actor_id: seedIdentifiers.actors.moderatorDummy,
           username: "ModDummy",
         },
         {
-          id: ids.players.adminDummy,
+          id: seedIdentifiers.players.adminDummy,
           mojang_id: "30000000-0000-0000-0000-000000000005",
-          actor_id: ids.actors.adminDummy,
+          actor_id: seedIdentifiers.actors.adminDummy,
           username: "AdminDummy",
         },
         {
-          id: ids.players.refrizor,
+          id: seedIdentifiers.players.refrizor,
           mojang_id: "30000000-0000-0000-0000-000000000007",
-          actor_id: ids.actors.refrizor,
+          actor_id: seedIdentifiers.actors.refrizor,
           username: "Refrizor",
 
           orbs: 500,
@@ -932,7 +911,7 @@ const seed = {
       .insertInto("player_ranks")
       .values([
         {
-          player_id: ids.players.refrizor,
+          player_id: seedIdentifiers.players.refrizor,
           group_key: "staff",
           rank_key: "admin",
         },
@@ -943,12 +922,12 @@ const seed = {
       .insertInto("player_profiles")
       .values([
         {
-          player_id: ids.players.dummy,
+          player_id: seedIdentifiers.players.dummy,
           bio: "<red>Test bio!</red>", // Adventure API colors
           locale: "en_US",
         },
         {
-          player_id: ids.players.refrizor,
+          player_id: seedIdentifiers.players.refrizor,
           locale: "en_US",
         },
       ])
@@ -958,23 +937,23 @@ const seed = {
       .insertInto("player_badges")
       .values([
         {
-          player_id: ids.players.dummy,
-          badge_id: ids.badges.inactive,
+          player_id: seedIdentifiers.players.dummy,
+          badge_id: seedIdentifiers.badges.inactive,
           source: "Seeding",
         },
         {
-          player_id: ids.players.refrizor,
-          badge_id: ids.badges.dev,
+          player_id: seedIdentifiers.players.refrizor,
+          badge_id: seedIdentifiers.badges.dev,
           source: "Seeding",
         },
         {
-          player_id: ids.players.refrizor,
-          badge_id: ids.badges.bugHunter,
+          player_id: seedIdentifiers.players.refrizor,
+          badge_id: seedIdentifiers.badges.bugHunter,
           source: "Seeding",
         },
         {
-          player_id: ids.players.refrizor,
-          badge_id: ids.badges.tester,
+          player_id: seedIdentifiers.players.refrizor,
+          badge_id: seedIdentifiers.badges.tester,
           source: "Seeding",
         },
       ])
@@ -1139,19 +1118,19 @@ const seed = {
     await db
       .insertInto("player_flag_assignments")
       .values([
-        { player_id: ids.players.dummy, flag_key: "QUARANTINED" },
-        { player_id: ids.players.dummy, flag_key: "MIGRATING" },
-        { player_id: ids.players.refrizor, flag_key: "TESTER" },
-        { player_id: ids.players.refrizor, flag_key: "COOL" },
+        { player_id: seedIdentifiers.players.dummy, flag_key: "QUARANTINED" },
+        { player_id: seedIdentifiers.players.dummy, flag_key: "MIGRATING" },
+        { player_id: seedIdentifiers.players.refrizor, flag_key: "TESTER" },
+        { player_id: seedIdentifiers.players.refrizor, flag_key: "COOL" },
       ])
       .execute();
 
     await db
       .insertInto("player_vanishes")
       .values([
-        { player_id: ids.players.moderatorDummy },
-        { player_id: ids.players.adminDummy },
-        { player_id: ids.players.refrizor },
+        { player_id: seedIdentifiers.players.moderatorDummy },
+        { player_id: seedIdentifiers.players.adminDummy },
+        { player_id: seedIdentifiers.players.refrizor },
       ])
       .execute();
 
@@ -1159,8 +1138,8 @@ const seed = {
       .insertInto("actor_watchlist_entries")
       .values([
         {
-          subject_actor_id: ids.actors.dummy,
-          added_by_actor_id: ids.actors.seed,
+          subject_actor_id: seedIdentifiers.actors.dummy,
+          added_by_actor_id: seedIdentifiers.actors.seed,
           reason: "Development fixture for watchlist filtering and staff activity alerts.",
         },
       ])
@@ -1171,18 +1150,18 @@ const seed = {
       .values([
         {
           code: "SEEDREP001",
-          reporter_actor_id: ids.actors.refrizor,
-          subject_actor_id: ids.actors.dummy,
-          origin_server_id: ids.servers.lobby,
+          reporter_actor_id: seedIdentifiers.actors.refrizor,
+          subject_actor_id: seedIdentifiers.actors.dummy,
+          origin_server_id: seedIdentifiers.servers.lobby,
           status: "open",
           selected_reason: "Open report (seeding)",
           severity: "low",
         },
         {
           code: "SEEDREP002",
-          reporter_actor_id: ids.actors.refrizor,
-          subject_actor_id: ids.actors.dummy,
-          origin_server_id: ids.servers.lobby,
+          reporter_actor_id: seedIdentifiers.actors.refrizor,
+          subject_actor_id: seedIdentifiers.actors.dummy,
+          origin_server_id: seedIdentifiers.servers.lobby,
           status: "open",
           selected_reason: "Open report - high priority (seeding)",
           severity: "high",
@@ -1190,36 +1169,36 @@ const seed = {
         {
           id: dummyId,
           code: "SEEDREP003",
-          reporter_actor_id: ids.actors.refrizor,
-          subject_actor_id: ids.actors.dummy,
-          origin_server_id: ids.servers.lobby,
+          reporter_actor_id: seedIdentifiers.actors.refrizor,
+          subject_actor_id: seedIdentifiers.actors.dummy,
+          origin_server_id: seedIdentifiers.servers.lobby,
           status: "under_review",
           selected_reason: "Under review report (seeding)",
           severity: "low",
         },
         {
           code: "SEEDREP004",
-          reporter_actor_id: ids.actors.refrizor,
-          subject_actor_id: ids.actors.dummy,
-          origin_server_id: ids.servers.lobby,
+          reporter_actor_id: seedIdentifiers.actors.refrizor,
+          subject_actor_id: seedIdentifiers.actors.dummy,
+          origin_server_id: seedIdentifiers.servers.lobby,
           status: "actioned",
           selected_reason: "Actioned report (seeding)",
           severity: "low",
         },
         {
           code: "SEEDREP005",
-          reporter_actor_id: ids.actors.refrizor,
-          subject_actor_id: ids.actors.dummy,
-          origin_server_id: ids.servers.lobby,
+          reporter_actor_id: seedIdentifiers.actors.refrizor,
+          subject_actor_id: seedIdentifiers.actors.dummy,
+          origin_server_id: seedIdentifiers.servers.lobby,
           status: "dismissed",
           selected_reason: "Dismissed report (seeding)",
           severity: "low",
         },
         {
           code: "SEEDREP006",
-          reporter_actor_id: ids.actors.refrizor,
-          subject_actor_id: ids.actors.dummy,
-          origin_server_id: ids.servers.lobby,
+          reporter_actor_id: seedIdentifiers.actors.refrizor,
+          subject_actor_id: seedIdentifiers.actors.dummy,
+          origin_server_id: seedIdentifiers.servers.lobby,
           status: "duplicate",
           selected_reason: "Dupe report (seeding)",
           severity: "low",
@@ -1232,20 +1211,20 @@ const seed = {
       .values([
         {
           id: dummyId,
-          author_actor_id: ids.actors.refrizor,
+          author_actor_id: seedIdentifiers.actors.refrizor,
           report_id: dummyId,
           comment_text: "This is a report comment.",
         },
         {
           id: dummyId2,
-          author_actor_id: ids.actors.refrizor,
+          author_actor_id: seedIdentifiers.actors.refrizor,
           report_id: dummyId,
           is_sticky: true,
           comment_text: "This is a sticky report comment.",
         },
         {
           id: dummyId3,
-          author_actor_id: ids.actors.system,
+          author_actor_id: seedIdentifiers.actors.system,
           report_id: dummyId,
           parent_comment_id: dummyId,
           comment_text: "This is a reply to a report comment.",
@@ -1258,7 +1237,7 @@ const seed = {
       .values([
         {
           id: dummyId,
-          opened_by_actor_id: ids.actors.refrizor,
+          opened_by_actor_id: seedIdentifiers.actors.refrizor,
           title: "Open mod case",
           description: "Seeding",
           status: "open",
@@ -1267,7 +1246,7 @@ const seed = {
         },
         {
           id: dummyId2,
-          opened_by_actor_id: ids.actors.refrizor,
+          opened_by_actor_id: seedIdentifiers.actors.refrizor,
           title: "Investigating mod case",
           description: "Seeding",
           status: "investigating",
@@ -1276,7 +1255,7 @@ const seed = {
         },
         {
           id: dummyId3,
-          opened_by_actor_id: ids.actors.refrizor,
+          opened_by_actor_id: seedIdentifiers.actors.refrizor,
           title: "Pending action mod case",
           description: "Seeding",
           status: "pending_action",
@@ -1285,7 +1264,7 @@ const seed = {
         },
         {
           id: dummyId4,
-          opened_by_actor_id: ids.actors.refrizor,
+          opened_by_actor_id: seedIdentifiers.actors.refrizor,
           title: "Resolved mod case",
           description: "Seeding",
           status: "resolved",
@@ -1294,7 +1273,7 @@ const seed = {
         },
         {
           id: dummyId5,
-          opened_by_actor_id: ids.actors.refrizor,
+          opened_by_actor_id: seedIdentifiers.actors.refrizor,
           title: "Closed mod case",
           description: "Seeding",
           status: "closed",
@@ -1302,7 +1281,7 @@ const seed = {
           severity: "low",
         },
         {
-          opened_by_actor_id: ids.actors.refrizor,
+          opened_by_actor_id: seedIdentifiers.actors.refrizor,
           title: "Sticky investigating mod case",
           description: "Seeding",
           status: "investigating",
@@ -1322,7 +1301,7 @@ const seed = {
           type: "mute",
           ends_at_ms: Date.now() - 30 * 60 * 1000,
           reason: "[Seed] [M] Get rekt",
-          server_origin_id: ids.servers.lobby,
+          server_origin_id: seedIdentifiers.servers.lobby,
         },
       ])
       .execute();
@@ -1331,7 +1310,7 @@ const seed = {
       .insertInto("player_nicknames")
       .values([
         {
-          player_id: ids.players.moderatorDummy,
+          player_id: seedIdentifiers.players.moderatorDummy,
           nickname: "NickedMod",
           meta: [],
           is_active: true,
@@ -1353,8 +1332,8 @@ const seed = {
       .insertInto("argus_users")
       .values([
         {
-          id: ids.argusUsers.refrizor,
-          actor_id: ids.actors.refrizor,
+          id: seedIdentifiers.argusUsers.refrizor,
+          actor_id: seedIdentifiers.actors.refrizor,
           username: "Refrizor",
           email: "azzy@inferris.com",
           password_hash:
@@ -1363,7 +1342,7 @@ const seed = {
           account_state: "active",
         },
         {
-          actor_id: ids.actors.moderatorDummy,
+          actor_id: seedIdentifiers.actors.moderatorDummy,
           username: "Mod Dummy",
           email: "moddummy@inferris.com",
           password_hash:
@@ -1372,7 +1351,7 @@ const seed = {
           account_state: "active",
         },
         {
-          actor_id: ids.actors.adminDummy,
+          actor_id: seedIdentifiers.actors.adminDummy,
           username: "Admin Dummy",
           email: "admindummy@inferris.com",
           password_hash:
@@ -1381,7 +1360,7 @@ const seed = {
           account_state: "active",
         },
         {
-          actor_id: ids.actors.developerDummy,
+          actor_id: seedIdentifiers.actors.developerDummy,
           username: "Developer",
           email: "dev@inferris.com",
           password_hash:
@@ -1396,7 +1375,7 @@ const seed = {
       .insertInto("argus_notifications")
       .values([
         {
-          account_id: ids.argusUsers.refrizor,
+          account_id: seedIdentifiers.argusUsers.refrizor,
           title: "Database seeded",
           description: "The database has been re-seeded.",
           priority: 1,
@@ -1418,10 +1397,10 @@ const seed = {
 
     const globalChatConversations: Array<{
       actor: keyof Pick<
-        typeof ids.actors,
+        typeof seedIdentifiers.actors,
         "dummy" | "moderatorDummy" | "adminDummy" | "developerDummy"
       >;
-      server: keyof typeof ids.servers;
+      server: keyof typeof seedIdentifiers.servers;
       channel?: string;
       message: string;
     }> = [
@@ -1683,9 +1662,9 @@ const seed = {
         // Uses a separate UUID namespace so these do not collide with your
         // existing 00000000-... dummy resource IDs.
         id: `30000000-0000-0000-0000-${sequence}`,
-        actor_id: ids.actors[entry.actor],
+        actor_id: seedIdentifiers.actors[entry.actor],
         producer_message_id: `seed-global-chat-${index + 1}`,
-        origin_server_id: ids.servers[entry.server],
+        origin_server_id: seedIdentifiers.servers[entry.server],
         channel_key: entry.channel ?? "global",
         message: entry.message,
       };
@@ -1699,28 +1678,28 @@ const seed = {
       .insertInto("network_sessions")
       .values([
         {
-          id: ids.networkSessions.refrizor,
-          player_id: ids.players.refrizor,
-          proxy_server_id: ids.servers.velocity,
+          id: seedIdentifiers.networkSessions.refrizor,
+          player_id: seedIdentifiers.players.refrizor,
+          proxy_server_id: seedIdentifiers.servers.velocity,
           connected_at_ms: nowMs - 30 * 60 * 1000,
           disconnected_at_ms: nowMs - 10 * 60 * 1000,
         },
         {
-          id: ids.networkSessions.dummy,
-          player_id: ids.players.dummy,
-          proxy_server_id: ids.servers.velocity,
+          id: seedIdentifiers.networkSessions.dummy,
+          player_id: seedIdentifiers.players.dummy,
+          proxy_server_id: seedIdentifiers.servers.velocity,
           connected_at_ms: nowMs - 24 * 60 * 1000,
         },
         {
-          id: ids.networkSessions.moderatorDummy,
-          player_id: ids.players.moderatorDummy,
-          proxy_server_id: ids.servers.velocity,
+          id: seedIdentifiers.networkSessions.moderatorDummy,
+          player_id: seedIdentifiers.players.moderatorDummy,
+          proxy_server_id: seedIdentifiers.servers.velocity,
           connected_at_ms: nowMs - 18 * 60 * 1000,
         },
         {
-          id: ids.networkSessions.adminDummy,
-          player_id: ids.players.adminDummy,
-          proxy_server_id: ids.servers.velocity,
+          id: seedIdentifiers.networkSessions.adminDummy,
+          player_id: seedIdentifiers.players.adminDummy,
+          proxy_server_id: seedIdentifiers.servers.velocity,
           connected_at_ms: nowMs - 8 * 60 * 1000,
         },
       ])
@@ -1730,28 +1709,28 @@ const seed = {
       .insertInto("backend_sessions")
       .values([
         {
-          network_session_id: ids.networkSessions.refrizor,
-          player_id: ids.players.refrizor,
-          backend_server_id: ids.servers.lobby,
+          network_session_id: seedIdentifiers.networkSessions.refrizor,
+          player_id: seedIdentifiers.players.refrizor,
+          backend_server_id: seedIdentifiers.servers.lobby,
           joined_at_ms: nowMs - 30 * 60 * 1000,
           left_at_ms: nowMs - 10 * 60 * 1000,
         },
         {
-          network_session_id: ids.networkSessions.dummy,
-          player_id: ids.players.dummy,
-          backend_server_id: ids.servers.lobby,
+          network_session_id: seedIdentifiers.networkSessions.dummy,
+          player_id: seedIdentifiers.players.dummy,
+          backend_server_id: seedIdentifiers.servers.lobby,
           joined_at_ms: nowMs - 24 * 60 * 1000,
         },
         {
-          network_session_id: ids.networkSessions.moderatorDummy,
-          player_id: ids.players.moderatorDummy,
-          backend_server_id: ids.servers.lobby,
+          network_session_id: seedIdentifiers.networkSessions.moderatorDummy,
+          player_id: seedIdentifiers.players.moderatorDummy,
+          backend_server_id: seedIdentifiers.servers.lobby,
           joined_at_ms: nowMs - 18 * 60 * 1000,
         },
         {
-          network_session_id: ids.networkSessions.adminDummy,
-          player_id: ids.players.adminDummy,
-          backend_server_id: ids.servers.lockdownMinigames,
+          network_session_id: seedIdentifiers.networkSessions.adminDummy,
+          player_id: seedIdentifiers.players.adminDummy,
+          backend_server_id: seedIdentifiers.servers.lockdownMinigames,
           joined_at_ms: nowMs - 8 * 60 * 1000,
         },
       ])
@@ -1760,7 +1739,7 @@ const seed = {
     const metricObservations = [
       createMetricObservation(
         "40000000-0000-0000-0000-000000000001",
-        ids.servers.velocity,
+        seedIdentifiers.servers.velocity,
         nowMs,
         -10,
         {
@@ -1773,7 +1752,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000002",
-        ids.servers.velocity,
+        seedIdentifiers.servers.velocity,
         nowMs,
         -5,
         {
@@ -1786,7 +1765,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000003",
-        ids.servers.velocity,
+        seedIdentifiers.servers.velocity,
         nowMs,
         -1,
         {
@@ -1799,7 +1778,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000004",
-        ids.servers.lobby,
+        seedIdentifiers.servers.lobby,
         nowMs,
         -10,
         {
@@ -1818,7 +1797,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000005",
-        ids.servers.lobby,
+        seedIdentifiers.servers.lobby,
         nowMs,
         -5,
         {
@@ -1837,7 +1816,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000006",
-        ids.servers.lobby,
+        seedIdentifiers.servers.lobby,
         nowMs,
         -1,
         {
@@ -1856,7 +1835,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000007",
-        ids.servers.lockdownMinigames,
+        seedIdentifiers.servers.lockdownMinigames,
         nowMs,
         -10,
         {
@@ -1875,7 +1854,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000008",
-        ids.servers.lockdownMinigames,
+        seedIdentifiers.servers.lockdownMinigames,
         nowMs,
         -5,
         {
@@ -1894,7 +1873,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000009",
-        ids.servers.lockdownMinigames,
+        seedIdentifiers.servers.lockdownMinigames,
         nowMs,
         -1,
         {
@@ -1913,7 +1892,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000010",
-        ids.servers.devMinRank,
+        seedIdentifiers.servers.devMinRank,
         nowMs,
         -12,
         {
@@ -1932,7 +1911,7 @@ const seed = {
       ),
       createMetricObservation(
         "40000000-0000-0000-0000-000000000011",
-        ids.servers.devPermission,
+        seedIdentifiers.servers.devPermission,
         nowMs,
         -20,
         {
